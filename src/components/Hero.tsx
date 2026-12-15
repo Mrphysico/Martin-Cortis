@@ -1,15 +1,122 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 export function Hero() {
+  const heroRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoError, setVideoError] = useState(false);
+
+  const [videoSrc] = useState(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return "/assets/hero-loop.mp4";
+    }
+    return window.matchMedia("(max-width: 768px)").matches
+      ? "/assets/hero-loop-720.mp4"
+      : "/assets/hero-loop.mp4";
+  });
+
+  const prefersReducedMotionOnInit =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const heroEl = heroRef.current;
+    if (!video || !heroEl || videoError) return;
+
+    // Ensure muted and playsInline are set as real DOM properties for reliable autoplay
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+
+    const motionQuery =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+    let isInView = true;
+
+    const syncPlayback = () => {
+      const prefersReduced = motionQuery ? motionQuery.matches : false;
+      if (prefersReduced || document.hidden || !isInView) {
+        video.pause();
+        return;
+      }
+
+      try {
+        video.muted = true;
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            // Autoplay blocked by browser policy; poster remains visible.
+          });
+        }
+      } catch {
+        // Ignore synchronous playback failure; poster remains visible.
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        isInView = entry.isIntersecting;
+        syncPlayback();
+      },
+      { threshold: 0 }
+    );
+    observer.observe(heroEl);
+
+    const handleVisibilityChange = () => {
+      syncPlayback();
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    const handleMotionChange = () => {
+      syncPlayback();
+    };
+    if (motionQuery && typeof motionQuery.addEventListener === "function") {
+      motionQuery.addEventListener("change", handleMotionChange);
+    }
+
+    syncPlayback();
+
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (motionQuery && typeof motionQuery.removeEventListener === "function") {
+        motionQuery.removeEventListener("change", handleMotionChange);
+      }
+    };
+  }, [videoError]);
+
   return (
     <section className="relative border-b border-ruleLine overflow-hidden bg-white" aria-label="Engineered Cargos">
       {/* Right-Weighted Mountain Rider Composition with Open Sky on Left */}
-      <div className="hero-section">
-        <img
-          src="/assets/hero-banner.webp"
-          alt="Bearded rider in black t-shirt, olive cargo pants, and brown boots standing beside an adventure motorcycle on a misty mountain road"
-          className="hero-banner-img"
-        />
+      <div ref={heroRef} className="hero-section">
+        {videoError ? (
+          <img
+            src="/assets/hero-banner.webp"
+            alt="Bearded rider in black t-shirt, olive cargo pants, and brown boots standing beside an adventure motorcycle on a misty mountain road"
+            className="hero-banner-img"
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            className="hero-banner-img"
+            src={videoSrc}
+            poster="/assets/hero-poster.webp"
+            autoPlay={!prefersReducedMotionOnInit}
+            muted
+            loop
+            playsInline
+            preload="auto"
+            aria-hidden="true"
+            tabIndex={-1}
+            onError={() => setVideoError(true)}
+          />
+        )}
 
         {/* Subtle Left-Only Gradient behind text */}
         <div className="hero-newsprint-wash"></div>
