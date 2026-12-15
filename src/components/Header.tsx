@@ -1,11 +1,12 @@
-import { useEffect, useRef } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useStore } from "../context/StoreContext";
 
 export function Header() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const {
     totalUnits,
     headerSearchQuery,
@@ -18,13 +19,39 @@ export function Header() {
     openBagDrawer
   } = useStore();
 
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isSearchOpen) {
       searchInputRef.current?.focus();
     }
   }, [isSearchOpen]);
+
+  // Close user dropdown on route change
+  useEffect(() => {
+    setIsUserMenuOpen(false);
+  }, [location.pathname]);
+
+  // Close user dropdown on Escape or click outside
+  useEffect(() => {
+    if (!isUserMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsUserMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [isUserMenuOpen]);
 
   const handleOurStoryClick = () => {
     closeMobileMenu();
@@ -40,14 +67,13 @@ export function Header() {
     }
   };
 
-  const handleMobileTrackOrder = () => {
+  const handleTrackOrder = () => {
     closeMobileMenu();
-    openBagDrawer();
+    navigate(user ? "/account/orders" : "/track");
   };
 
   const isAuthPage =
     location.pathname === "/login" || location.pathname === "/signup";
-  const accountLinkTo = user ? "/account" : "/login";
   const accountLinkState = !user && !isAuthPage ? { from: location } : undefined;
 
   return (
@@ -129,17 +155,27 @@ export function Header() {
           </Link>
         </div>
 
-        {/* Right Utility Icons: Search, Account, Bag with Rust Badge */}
+        {/* Right Utility Icons: Track Order, Search, Admin (admins), Account, Bag */}
         <div className="flex items-center justify-end gap-0 sm:gap-3 min-w-0">
           <button
             id="open-order-btn"
             type="button"
             aria-label="Track order"
-            onClick={openBagDrawer}
+            onClick={handleTrackOrder}
             className="hidden md:inline-flex items-center px-2 py-2 text-[13px] text-ink hover:text-rust transition-colors cursor-pointer whitespace-nowrap"
           >
             Track Order
           </button>
+
+          {user?.role === "admin" && (
+            <Link
+              to="/admin"
+              className="hidden md:inline-flex items-center px-2 py-1.5 rounded border border-ruleLine text-[12px] font-medium text-ink hover:border-ink hover:text-rust transition-colors whitespace-nowrap"
+            >
+              Admin
+            </Link>
+          )}
+
           <button
             id="toggle-search-btn"
             type="button"
@@ -153,24 +189,92 @@ export function Header() {
             </svg>
           </button>
 
-          <Link
-            id="open-account-btn"
-            to={accountLinkTo}
-            state={accountLinkState}
-            aria-label="Customer account"
-            className="relative min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2.5 sm:p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
-          >
-            <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
-              <circle cx="12" cy="8" r="3.5" />
-              <path strokeLinecap="round" d="M5 19.5c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" />
-            </svg>
-            {user && (
-              <span
-                aria-hidden="true"
-                className="absolute top-2 right-2 w-2 h-2 rounded-full bg-rust ring-2 ring-white"
-              />
-            )}
-          </Link>
+          {user ? (
+            <div ref={userMenuRef} className="relative">
+              <button
+                id="open-account-btn"
+                type="button"
+                aria-label="Customer account"
+                aria-expanded={isUserMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setIsUserMenuOpen((prev) => !prev)}
+                className="relative min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2.5 sm:p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
+              >
+                <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
+                  <circle cx="12" cy="8" r="3.5" />
+                  <path strokeLinecap="round" d="M5 19.5c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" />
+                </svg>
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 w-2 h-2 rounded-full bg-rust ring-2 ring-white"
+                />
+              </button>
+
+              {isUserMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account menu"
+                  className="absolute right-0 mt-2 w-48 bg-newsprint border border-ruleLine rounded shadow-lg py-1.5 z-50 text-xs"
+                >
+                  <div className="px-3.5 py-2 border-b border-ruleLine/70">
+                    <p className="font-medium text-ink truncate">{user.name}</p>
+                    <p className="text-[11px] text-inkMuted truncate">{user.email || `+91 ${user.mobile}`}</p>
+                  </div>
+                  <Link
+                    role="menuitem"
+                    to="/account/orders"
+                    onClick={() => setIsUserMenuOpen(false)}
+                    className="block px-3.5 py-2 text-ink hover:bg-newsprintWarm hover:text-rust transition-colors"
+                  >
+                    My Orders
+                  </Link>
+                  <Link
+                    role="menuitem"
+                    to="/account/profile"
+                    onClick={() => setIsUserMenuOpen(false)}
+                    className="block px-3.5 py-2 text-ink hover:bg-newsprintWarm hover:text-rust transition-colors"
+                  >
+                    My Profile
+                  </Link>
+                  {user.role === "admin" && (
+                    <Link
+                      role="menuitem"
+                      to="/admin"
+                      onClick={() => setIsUserMenuOpen(false)}
+                      className="block px-3.5 py-2 text-rust font-medium hover:bg-newsprintWarm transition-colors"
+                    >
+                      Admin Panel
+                    </Link>
+                  )}
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => {
+                      setIsUserMenuOpen(false);
+                      logout();
+                      navigate("/", { replace: true });
+                    }}
+                    className="block w-full text-left px-3.5 py-2 border-t border-ruleLine/70 mt-1 text-inkMuted hover:text-ink hover:bg-newsprintWarm cursor-pointer"
+                  >
+                    Log out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link
+              id="open-account-btn"
+              to="/login"
+              state={accountLinkState}
+              aria-label="Customer account"
+              className="relative min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2.5 sm:p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
+            >
+              <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
+                <circle cx="12" cy="8" r="3.5" />
+                <path strokeLinecap="round" d="M5 19.5c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" />
+              </svg>
+            </Link>
+          )}
 
           <button
             id="open-bag-btn"
@@ -266,11 +370,20 @@ export function Header() {
         </Link>
         <button
           type="button"
-          onClick={handleMobileTrackOrder}
-          className="mobile-nav-btn block w-full text-left py-2.5 text-sm md:hidden"
+          onClick={handleTrackOrder}
+          className="mobile-nav-btn block w-full text-left py-2.5 text-sm md:hidden border-b border-ruleLine/60"
         >
           Track Order
         </button>
+        {user?.role === "admin" && (
+          <Link
+            to="/admin"
+            onClick={closeMobileMenu}
+            className="mobile-nav-btn block py-2.5 text-sm font-medium text-rust"
+          >
+            Admin
+          </Link>
+        )}
       </div>
     </header>
   );

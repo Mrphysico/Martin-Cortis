@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { AuthShell } from "../components/AuthShell";
 import { validateIdentifier } from "../lib/auth";
+import type { AuthSession } from "../types";
 
 interface LocationState {
   from?: { pathname?: string; search?: string; hash?: string } | string;
@@ -54,7 +55,7 @@ export function LoginPage() {
   }, []);
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={user.role === "admin" ? "/admin" : "/"} replace />;
   }
 
   const identifierError =
@@ -70,7 +71,11 @@ export function LoginPage() {
       ? "Enter the 6-digit verification code."
       : null;
 
-  const redirectAfterAuth = () => {
+  const redirectAfterAuth = (session: AuthSession) => {
+    if (session.role === "admin") {
+      navigate("/admin", { replace: true });
+      return;
+    }
     const target = resolveRedirectTarget(location.state as LocationState | null);
     navigate(target, { replace: true });
   };
@@ -95,8 +100,8 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      await login({ identifier, password, rememberMe });
-      redirectAfterAuth();
+      const session = await login({ identifier, password, rememberMe });
+      redirectAfterAuth(session);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Incorrect email/mobile or password."
@@ -135,8 +140,8 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      await loginWithOtp(identifier);
-      redirectAfterAuth();
+      const session = await loginWithOtp(identifier);
+      redirectAfterAuth(session);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Could not verify one-time code."

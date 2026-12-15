@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode
 } from "react";
@@ -11,23 +12,68 @@ import {
   logoutRequest,
   otpLoginRequest,
   signupRequest,
-  type AuthUser,
   type LoginPayload,
   type SignupPayload
 } from "../lib/auth";
+import { DB_CHANGE_EVENT, ensureSeeded, STORAGE_KEYS } from "../lib/db";
+import type { AuthSession } from "../types";
 
 interface AuthContextValue {
-  user: AuthUser | null;
-  login: (payload: LoginPayload) => Promise<AuthUser>;
-  loginWithOtp: (identifier: string) => Promise<AuthUser>;
-  signup: (payload: SignupPayload) => Promise<AuthUser>;
+  user: AuthSession | null;
+  login: (payload: LoginPayload) => Promise<AuthSession>;
+  loginWithOtp: (identifier: string) => Promise<AuthSession>;
+  signup: (payload: SignupPayload) => Promise<AuthSession>;
   logout: () => void;
+  refreshSession: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(() => getStoredSession());
+  const [user, setUser] = useState<AuthSession | null>(() => getStoredSession());
+
+  const refreshSession = useCallback(() => {
+    setUser(getStoredSession());
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    ensureSeeded().then(() => {
+      if (active) {
+        setUser(getStoredSession());
+      }
+    });
+
+    const handleStorage = (e: StorageEvent) => {
+      if (
+        e.key === STORAGE_KEYS.SESSION ||
+        e.key === STORAGE_KEYS.USERS ||
+        e.key === STORAGE_KEYS.SEEDED ||
+        e.key === null
+      ) {
+        setUser(getStoredSession());
+      }
+    };
+
+    const handleLocalDb = (e: Event) => {
+      const detail = (e as CustomEvent<{ key?: string }>).detail;
+      if (
+        detail?.key === STORAGE_KEYS.SESSION ||
+        detail?.key === STORAGE_KEYS.USERS ||
+        detail?.key === STORAGE_KEYS.SEEDED
+      ) {
+        setUser(getStoredSession());
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener(DB_CHANGE_EVENT, handleLocalDb);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(DB_CHANGE_EVENT, handleLocalDb);
+    };
+  }, []);
 
   const login = useCallback(async (payload: LoginPayload) => {
     const session = await loginRequest(payload);
@@ -54,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, login, loginWithOtp, signup, logout }}
+      value={{ user, login, loginWithOtp, signup, logout, refreshSession }}
     >
       {children}
     </AuthContext.Provider>

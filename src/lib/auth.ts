@@ -1,17 +1,21 @@
-// Front-end demo authentication module backed by localStorage and Web Crypto SHA-256.
+// Front-end demo authentication module backed by src/lib/db/users.ts.
 // Demo only: must be replaced by a real backend authentication API in production.
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  mobile: string;
-}
+import {
+  createUserRecord,
+  ensureSeeded,
+  findUserByIdentifier,
+  normalizeMobileDigits,
+  readUsersSync,
+  sha256Hex,
+  simulateLatency,
+  STORAGE_KEYS,
+  writeStorageStrict
+} from "./db";
+import { removeStorage, readStorage } from "./db/storage";
+import type { AuthSession, User } from "../types";
 
-interface StoredUser extends AuthUser {
-  passwordHash: string;
-  createdAt: string;
-}
+export type { AuthSession as AuthUser };
 
 export interface LoginPayload {
   identifier: string;
@@ -26,54 +30,14 @@ export interface SignupPayload {
   password: string;
 }
 
-const USERS_KEY = "mc_users";
-const SESSION_KEY = "mc_session";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MOBILE_RE = /^\d{10}$/;
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function readJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJson(key: string, value: unknown): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota or private browsing errors cleanly
-  }
-}
-
-function removeStorage(key: string): void {
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-    // Ignore storage access errors cleanly
-  }
-}
 
 export function isValidEmail(value: string): boolean {
   return EMAIL_RE.test(value.trim());
 }
 
-/** Extracts a 10-digit Indian mobile number, allowing optional +91 prefix and spaces/dashes. */
 export function normalizeIndianMobile(value: string): string | null {
-  const cleaned = value.trim().replace(/[\s()-]/g, "");
-  const withoutPrefix = cleaned.startsWith("+91")
-    ? cleaned.slice(3)
-    : cleaned.length === 12 && cleaned.startsWith("91")
-      ? cleaned.slice(2)
-      : cleaned;
-  return MOBILE_RE.test(withoutPrefix) ? withoutPrefix : null;
+  return normalizeMobileDigits(value);
 }
 
 export function validateIdentifier(value: string): string | null {
@@ -93,91 +57,103 @@ export function validatePassword(value: string): string | null {
   return null;
 }
 
-async function hashPassword(password: string): Promise<string> {
-  const data = new TextEncoder().encode(password);
-  const digest = await window.crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function toSessionUser(record: AuthUser): AuthUser {
+function toSessionUser(record: User): AuthSession {
   return {
     id: record.id,
     name: record.name,
     email: record.email,
-    mobile: record.mobile
+    mobile: record.mobile,
+    role: record.role
   };
 }
 
-function findUserByIdentifier(users: StoredUser[], identifier: string): StoredUser | undefined {
-  const trimmed = identifier.trim();
-  if (isValidEmail(trimmed)) {
-    const emailLower = trimmed.toLowerCase();
-    return users.find((u) => u.email.toLowerCase() === emailLower);
-  }
-  const mobile = normalizeIndianMobile(trimmed);
-  if (mobile) {
-    return users.find((u) => u.mobile === mobile);
-  }
-  return undefined;
-}
-
-export function getStoredSession(): AuthUser | null {
-  const parsed = readJson<AuthUser | null>(SESSION_KEY, null);
+export function getStoredSession(): AuthSession | null {
+  const parsed = readStorage<Partial<AuthSession> | null>(STORAGE_KEYS.SESSION, null);
   if (!parsed || typeof parsed.id !== "string" || typeof parsed.name !== "string") {
     return null;
   }
-  return parsed;
+  const users = readUsersSync();
+  const matched = users.find((u) => u.id === parsed.id);
+  if (matched) {
+    if (matched.blocked) {
+      removeStorage(STORAGE_KEYS.SESSION);
+      return null;
+    }
+    return toSessionUser(matched);
+  }
+  return {
+    id: parsed.id,
+    name: parsed.name,
+    email: parsed.email || "",
+    mobile: parsed.mobile || "",
+    role: parsed.role === "admin" ? "admin" : "customer"
+  };
 }
 
-export async function loginRequest(payload: LoginPayload): Promise<AuthUser> {
-  await delay(600);
+export async function loginRequest(payload: LoginPayload): Promise<AuthSession> {
+  await ensureSeeded();
+  await simulateLatency(350);
 
-  const users = readJson<StoredUser[]>(USERS_KEY, []);
-  const matched = findUserByIdentifier(users, payload.identifier);
+  const matched = await findUserByIdentifier(payload.identifier);
   if (!matched) {
     throw new Error("Incorrect email/mobile or password.");
   }
 
-  const candidateHash = await hashPassword(payload.password);
+  if (matched.blocked) {
+    throw new Error("Your account has been suspended. Contact support.");
+  }
+
+  const candidateHash = await sha256Hex(payload.password);
   if (candidateHash !== matched.passwordHash) {
     throw new Error("Incorrect email/mobile or password.");
   }
 
   const sessionUser = toSessionUser(matched);
-  writeJson(SESSION_KEY, sessionUser);
+  writeStorageStrict(STORAGE_KEYS.SESSION, sessionUser);
   return sessionUser;
 }
 
-export async function otpLoginRequest(identifier: string): Promise<AuthUser> {
-  await delay(600);
+export async function otpLoginRequest(identifier: string): Promise<AuthSession> {
+  await ensureSeeded();
+  await simulateLatency(350);
 
-  const users = readJson<StoredUser[]>(USERS_KEY, []);
-  const matched = findUserByIdentifier(users, identifier);
+  const matched = await findUserByIdentifier(identifier);
   if (matched) {
+    if (matched.blocked) {
+      throw new Error("Your account has been suspended. Contact support.");
+    }
     const sessionUser = toSessionUser(matched);
-    writeJson(SESSION_KEY, sessionUser);
+    writeStorageStrict(STORAGE_KEYS.SESSION, sessionUser);
     return sessionUser;
   }
 
   const trimmed = identifier.trim();
   const mobile = normalizeIndianMobile(trimmed) || "";
   const email = isValidEmail(trimmed) ? trimmed.toLowerCase() : "";
-  const demoUser: AuthUser = {
-    id: `otp-${Date.now()}`,
+  const passwordHash = await sha256Hex(`otp-${Date.now()}-${Math.random()}`);
+  const created: User = {
+    id: `user-${Date.now()}`,
     name: email ? email.split("@")[0] : "Member",
     email,
-    mobile
+    mobile,
+    passwordHash,
+    role: "customer",
+    blocked: false,
+    createdAt: new Date().toISOString(),
+    addresses: []
   };
-  writeJson(SESSION_KEY, demoUser);
-  return demoUser;
+
+  await createUserRecord(created);
+  const sessionUser = toSessionUser(created);
+  writeStorageStrict(STORAGE_KEYS.SESSION, sessionUser);
+  return sessionUser;
 }
 
-export async function signupRequest(payload: SignupPayload): Promise<AuthUser> {
-  await delay(600);
+export async function signupRequest(payload: SignupPayload): Promise<AuthSession> {
+  await ensureSeeded();
+  await simulateLatency(350);
 
-  const users = readJson<StoredUser[]>(USERS_KEY, []);
+  const users = readUsersSync();
   const normalizedEmail = payload.email.trim().toLowerCase();
   const normalizedMobile = normalizeIndianMobile(payload.mobile);
   if (!normalizedMobile) {
@@ -186,14 +162,15 @@ export async function signupRequest(payload: SignupPayload): Promise<AuthUser> {
 
   const duplicate = users.some(
     (u) =>
-      u.email.toLowerCase() === normalizedEmail || u.mobile === normalizedMobile
+      (u.email && u.email.toLowerCase() === normalizedEmail) ||
+      (u.mobile && u.mobile === normalizedMobile)
   );
   if (duplicate) {
     throw new Error("An account with this email or mobile number already exists.");
   }
 
-  const passwordHash = await hashPassword(payload.password);
-  const newUser: StoredUser = {
+  const passwordHash = await sha256Hex(payload.password);
+  const newUser: User = {
     id:
       typeof window.crypto.randomUUID === "function"
         ? window.crypto.randomUUID()
@@ -202,15 +179,18 @@ export async function signupRequest(payload: SignupPayload): Promise<AuthUser> {
     email: normalizedEmail,
     mobile: normalizedMobile,
     passwordHash,
-    createdAt: new Date().toISOString()
+    role: "customer",
+    blocked: false,
+    createdAt: new Date().toISOString(),
+    addresses: []
   };
 
-  writeJson(USERS_KEY, [...users, newUser]);
+  await createUserRecord(newUser);
   const sessionUser = toSessionUser(newUser);
-  writeJson(SESSION_KEY, sessionUser);
+  writeStorageStrict(STORAGE_KEYS.SESSION, sessionUser);
   return sessionUser;
 }
 
 export function logoutRequest(): void {
-  removeStorage(SESSION_KEY);
+  removeStorage(STORAGE_KEYS.SESSION);
 }
