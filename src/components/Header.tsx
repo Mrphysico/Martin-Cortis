@@ -1,0 +1,209 @@
+import { useEffect, useRef } from "react";
+import { useStore } from "../context/StoreContext";
+
+export function Header() {
+  const {
+    totalUnits,
+    searchQuery,
+    setSearchQuery,
+    isSearchOpen,
+    toggleSearchBar,
+    isMobileMenuOpen,
+    toggleMobileMenu,
+    navigateToCategory,
+    openBagDrawer,
+    openAccountModal
+  } = useStore();
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isSearchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [isSearchOpen]);
+
+  return (
+    <header className="sticky top-0 z-40 bg-white border-b border-[#EAEAEA]">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 h-[72px] grid grid-cols-3 items-center">
+        {/* Left Navigation Links */}
+        <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 text-[13px] text-[#1D1D1D]">
+          <button
+            type="button"
+            data-nav-cat="Engineered Cargos"
+            onClick={() => navigateToCategory("Engineered Cargos")}
+            className="nav-link hover:text-rust transition-colors cursor-pointer"
+          >
+            Mens
+          </button>
+          <button
+            type="button"
+            data-nav-cat="Lightweight Cargos"
+            onClick={() => navigateToCategory("Lightweight Cargos")}
+            className="nav-link hover:text-rust transition-colors cursor-pointer"
+          >
+            Women
+          </button>
+          <button
+            type="button"
+            data-nav-cat="Trousers"
+            onClick={() => navigateToCategory("Trousers")}
+            className="nav-link hover:text-rust transition-colors cursor-pointer"
+          >
+            Accessories
+          </button>
+          <a href="#our-story" className="hover:text-rust transition-colors">
+            Our story
+          </a>
+        </nav>
+
+        {/* Mobile Menu Button (Left on Mobile/Tablet) */}
+        <div className="flex lg:hidden items-center">
+          <button
+            id="mobile-menu-btn"
+            type="button"
+            aria-label="Open menu"
+            onClick={toggleMobileMenu}
+            className="p-2 rounded border border-ruleLine text-ink hover:bg-newsprintWarm"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
+              <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Center Brand Crest & Stacked Wordmark */}
+        <div className="flex justify-center">
+          <a href="#top" className="inline-flex items-center gap-2.5 group" aria-label="Italian Colony Home">
+            <svg className="w-6 h-7 text-ink shrink-0" viewBox="0 0 28 34" fill="currentColor" aria-hidden="true">
+              <path d="M14 2L16.5 7.5L14 10L11.5 7.5L14 2Z" />
+              <path d="M12.5 11H15.5L17.5 29H10.5L12.5 11Z" />
+              <path d="M9 14L20 11.5L19.5 13.5L9.5 16L9 14Z" />
+              <rect x="8.5" y="30" width="11" height="2" rx="0.5" />
+            </svg>
+            <span className="font-crest text-base sm:text-lg leading-[1.05] tracking-[0.18em] uppercase text-ink font-semibold text-left">
+              ITALIAN<br />COLONY
+            </span>
+          </a>
+        </div>
+
+        {/* Right Utility Icons: Search, Account, Bag with Rust Badge */}
+        <div className="flex items-center justify-end gap-2 sm:gap-4">
+          <button
+            id="open-order-btn"
+            type="button"
+            aria-label="Track order"
+            onClick={openBagDrawer}
+            className="px-2 py-2 text-[13px] text-ink hover:text-rust transition-colors cursor-pointer"
+          >
+            Track Order
+          </button>
+          <button
+            id="toggle-search-btn"
+            type="button"
+            aria-label="Search garments"
+            onClick={toggleSearchBar}
+            className="p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
+          >
+            <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
+          </button>
+
+          <button
+            id="open-account-btn"
+            type="button"
+            aria-label="Customer account"
+            onClick={openAccountModal}
+            className="p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
+          >
+            <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
+              <circle cx="12" cy="8" r="3.5" />
+              <path strokeLinecap="round" d="M5 19.5c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" />
+            </svg>
+          </button>
+
+          <button
+            id="open-bag-btn"
+            type="button"
+            aria-label="Open shopping bag"
+            onClick={openBagDrawer}
+            className="relative p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
+          >
+            <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
+              <path d="M6 8h12l1 12H5L6 8z" />
+              <path strokeLinecap="round" d="M9 8V6a3 3 0 016 0v2" />
+            </svg>
+            <span
+              id="header-bag-count"
+              className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rust text-newsprint text-[10px] font-semibold flex items-center justify-center"
+            >
+              {totalUnits}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Expandable Search Bar */}
+      <div
+        id="header-search-bar"
+        className={`${isSearchOpen ? "" : "hidden "}border-t border-ruleLine bg-newsprintWarm px-4 sm:px-6 lg:px-10 py-3`}
+      >
+        <div className="max-w-4xl mx-auto flex items-center gap-3">
+          <input
+            ref={searchInputRef}
+            id="header-search-input"
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search available cargos, olive ripstop, lightweight trousers, waist size..."
+            className="flex-1 px-3.5 py-2 rounded bg-newsprint border border-ruleLine text-sm text-ink placeholder:text-inkMuted focus:outline-none focus:border-ink"
+          />
+          <button
+            id="clear-search-btn"
+            type="button"
+            onClick={() => setSearchQuery("")}
+            className="px-3 py-2 text-xs uppercase tracking-wider text-inkMuted hover:text-ink cursor-pointer"
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Dropdown Navigation */}
+      <div
+        id="mobile-menu"
+        className={`${isMobileMenuOpen ? "" : "hidden "}lg:hidden border-t border-ruleLine bg-newsprint px-4 py-3 space-y-1`}
+      >
+        <button
+          type="button"
+          data-nav-cat="Engineered Cargos"
+          onClick={() => navigateToCategory("Engineered Cargos")}
+          className="mobile-nav-btn block w-full text-left py-2.5 text-sm border-b border-ruleLine/60"
+        >
+          Mens
+        </button>
+        <button
+          type="button"
+          data-nav-cat="Lightweight Cargos"
+          onClick={() => navigateToCategory("Lightweight Cargos")}
+          className="mobile-nav-btn block w-full text-left py-2.5 text-sm border-b border-ruleLine/60"
+        >
+          Women
+        </button>
+        <button
+          type="button"
+          data-nav-cat="Trousers"
+          onClick={() => navigateToCategory("Trousers")}
+          className="mobile-nav-btn block w-full text-left py-2.5 text-sm border-b border-ruleLine/60"
+        >
+          Accessories
+        </button>
+        <a href="#our-story" className="mobile-nav-btn block py-2.5 text-sm">
+          Our story
+        </a>
+      </div>
+    </header>
+  );
+}
