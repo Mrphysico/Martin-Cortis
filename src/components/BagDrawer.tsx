@@ -1,18 +1,23 @@
+import { useState } from "react";
+import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
 import { formatINR } from "../lib/format";
 
 export function BagDrawer() {
+  const { settings } = useSettings();
   const {
     bag,
     isBagOpen,
-    bagConfirmed,
     subtotal,
     closeBagDrawer,
     decrementBagItem,
     incrementBagItem,
     removeBagItem,
-    checkoutBag
+    clearBag
   } = useStore();
+  const [bagConfirmed, setBagConfirmed] = useState(false);
+
+  const threshold = settings.freeShippingThreshold;
 
   return (
     <div
@@ -53,16 +58,16 @@ export function BagDrawer() {
           id="shipping-bar-wrap"
           className="px-6 py-2.5 bg-newsprintDeep/60 border-b border-ruleLine text-xs text-ink"
         >
-          {subtotal >= 1999 ? (
+          {subtotal >= threshold ? (
             <>
               You have unlocked <span className="font-semibold text-rust">Free 24-Hour Express Shipping</span>.
             </>
           ) : subtotal > 0 ? (
             <>
-              Add <span className="font-semibold">{formatINR(1999 - subtotal)}</span> more for Free Express Shipping.
+              Add <span className="font-semibold">{formatINR(threshold - subtotal)}</span> more for Free Express Shipping.
             </>
           ) : (
-            "Complimentary express shipping on orders above ₹1,999."
+            `Complimentary express shipping on orders above ${formatINR(threshold)}.`
           )}
         </div>
 
@@ -128,7 +133,7 @@ export function BagDrawer() {
         <div
           id="bag-confirmed-box"
           className={`${
-            bagConfirmed ? "" : "hidden "
+            bagConfirmed && bag.length === 0 ? "" : "hidden "
           }m-6 p-4 rounded bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-1.5`}
         >
           <p className="font-serif text-xl font-medium">Dispatch Reserved</p>
@@ -149,7 +154,11 @@ export function BagDrawer() {
             id="bag-checkout-btn"
             type="button"
             disabled={bag.length === 0}
-            onClick={checkoutBag}
+            onClick={() => {
+              if (bag.length === 0) return;
+              clearBag();
+              setBagConfirmed(true);
+            }}
             className="w-full py-3.5 rounded bg-rust hover:bg-rustHover text-newsprint text-xs uppercase tracking-[0.15em] font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Proceed to Dispatch

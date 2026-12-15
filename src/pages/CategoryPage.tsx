@@ -3,12 +3,13 @@ import { Link, useLocation } from "react-router-dom";
 import {
   CATEGORY_LINKS,
   CATEGORY_META,
-  GARMENTS,
   type CategorySlug
 } from "../data/garments";
+import { useProducts } from "../context/ProductsContext";
+import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
 import {
-  filterAndSortGarments,
+  filterAndSortProducts,
   type SortOption,
   type WaistFilter
 } from "../lib/format";
@@ -20,6 +21,8 @@ export function CategoryPage() {
   const slug = pathname.replace(/^\//, "") as CategorySlug;
   const meta = CATEGORY_META[slug];
 
+  const { publishedProducts } = useProducts();
+  const { settings } = useSettings();
   const { headerSearchQuery, setHeaderSearchQuery } = useStore();
   const [selectedWaist, setSelectedWaist] = useState<WaistFilter>("All");
   const [inStockOnly, setInStockOnly] = useState<boolean>(true);
@@ -40,25 +43,35 @@ export function CategoryPage() {
     }
   }, [meta]);
 
-  const filteredGarments = useMemo(() => {
+  const filteredProducts = useMemo(() => {
     if (!meta) return [];
-    return filterAndSortGarments({
-      garments: GARMENTS,
+    return filterAndSortProducts({
+      products: publishedProducts,
       category: meta.category,
       waist: selectedWaist,
       inStockOnly,
+      lowStockThreshold: settings.lowStockThreshold,
       queries: [localSearch, headerSearchQuery],
       sortBy
     });
-  }, [meta, selectedWaist, inStockOnly, localSearch, headerSearchQuery, sortBy]);
+  }, [
+    meta,
+    publishedProducts,
+    selectedWaist,
+    inStockOnly,
+    settings.lowStockThreshold,
+    localSearch,
+    headerSearchQuery,
+    sortBy
+  ]);
 
   if (!meta) {
     return <NotFoundPage />;
   }
 
   const waistLabel = selectedWaist === "All" ? "" : ` • Waist ${selectedWaist}"`;
-  const summaryText = `Showing ${filteredGarments.length} ${
-    filteredGarments.length === 1 ? "garment" : "garments"
+  const summaryText = `Showing ${filteredProducts.length} ${
+    filteredProducts.length === 1 ? "garment" : "garments"
   } in ${meta.label}${waistLabel}${inStockOnly ? " (In Stock Only)" : " (All Stock)"}`;
 
   const resetCategoryFilters = () => {
@@ -194,7 +207,7 @@ export function CategoryPage() {
         id="products-grid"
         className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-9"
       >
-        {filteredGarments.map((item) => (
+        {filteredProducts.map((item) => (
           <GarmentCard key={item.id} item={item} />
         ))}
       </div>
@@ -203,7 +216,7 @@ export function CategoryPage() {
       <div
         id="empty-state"
         className={`${
-          filteredGarments.length === 0 ? "" : "hidden "
+          filteredProducts.length === 0 ? "" : "hidden "
         }mt-8 py-14 px-6 text-center border border-ruleLine rounded bg-newsprintWarm/50 space-y-3`}
       >
         <p className="font-serif text-2xl text-ink">No garments match your current filter</p>

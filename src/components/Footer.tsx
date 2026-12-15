@@ -1,6 +1,9 @@
 import { Link } from "react-router-dom";
+import { useSettings } from "../context/SettingsContext";
+import { formatINR } from "../lib/format";
 
 export function Footer() {
+  const { settings } = useSettings();
   const currentYear = new Date().getFullYear();
 
   return (
@@ -9,7 +12,7 @@ export function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-ruleLine text-xs">
           <div className="space-y-2">
             <span className="font-crest text-lg tracking-[0.18em] uppercase font-semibold text-ink block">
-              MARTIN CORTIS
+              {settings.storeName}
             </span>
             <p className="text-inkMuted leading-relaxed">
               Engineered cargos &amp; everyday utility trousers built for rides, treks, flights, and long workdays.
@@ -42,13 +45,13 @@ export function Footer() {
             <ul className="space-y-1.5 text-inkMuted">
               <li>24-hour weekday dispatch</li>
               <li>7-day hassle-free return or exchange</li>
-              <li>Free shipping on orders above ₹1,999</li>
+              <li>Free shipping on orders above {formatINR(settings.freeShippingThreshold)}</li>
             </ul>
           </div>
 
           <div>
             <h4 className="uppercase tracking-wider font-semibold text-ink mb-2">Customer Desk</h4>
-            <p className="text-inkMuted">support@martincortis.com</p>
+            <p className="text-inkMuted">{settings.supportEmail}</p>
             <p className="text-inkMuted mt-1">Mon – Sat: 10:00 AM – 7:00 PM IST</p>
             <a
               href="#top"

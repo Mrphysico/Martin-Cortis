@@ -1,11 +1,16 @@
+import {
+  getProductSizesAvailability,
+  getProductStatus
+} from "./db/products";
 import type {
-  Garment,
-  GarmentCategory,
+  OrderStatus,
+  Product,
+  ProductCategory,
   StockStatus,
   WaistSize
-} from "../data/garments";
+} from "../types";
 
-export type CategoryFilter = "All" | GarmentCategory;
+export type CategoryFilter = "All" | ProductCategory;
 export type WaistFilter = "All" | WaistSize;
 export type SortOption = "featured" | "price-asc" | "price-desc";
 
@@ -13,9 +18,34 @@ export function formatINR(num: number): string {
   return "₹" + num.toLocaleString("en-IN");
 }
 
-export function getDefaultSize(item: Garment): WaistSize {
+export function formatDateTimeIN(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const formatted = new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+  return formatted;
+}
+
+export function formatDateIN(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  }).format(date);
+}
+
+export function getDefaultSize(item: Product): WaistSize {
   const pref: WaistSize[] = ["32", "30", "34", "28", "36"];
-  return pref.find((sz) => item.sizes[sz]) || "32";
+  const avail = getProductSizesAvailability(item);
+  return pref.find((sz) => avail[sz]) || "32";
 }
 
 export function getStockBadgeStyle(status: StockStatus): string {
@@ -37,32 +67,70 @@ export function getCategoryLabel(category: string): string {
   return map[category] || category;
 }
 
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  placed: "Placed",
+  confirmed: "Confirmed",
+  packed: "Packed",
+  shipped: "Shipped",
+  out_for_delivery: "Out for Delivery",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  return_requested: "Return Requested",
+  returned: "Returned"
+};
+
+export function getOrderStatusBadgeStyle(status: OrderStatus): string {
+  switch (status) {
+    case "placed":
+      return "bg-newsprintDeep text-ink border border-ruleLine";
+    case "confirmed":
+      return "bg-sky-50 text-sky-900 border border-sky-200";
+    case "packed":
+      return "bg-amber-50 text-amber-900 border border-amber-200";
+    case "shipped":
+      return "bg-purple-50 text-purple-900 border border-purple-200";
+    case "out_for_delivery":
+      return "bg-[#F7EAD9] text-[#8A3912] border border-[#DFC09C]";
+    case "delivered":
+      return "bg-[#E6EFE4] text-[#1E4620] border border-[#B7CEB2]";
+    case "return_requested":
+      return "bg-amber-50 text-amber-900 border border-amber-200";
+    case "cancelled":
+    case "returned":
+      return "bg-rose-50 text-rose-900 border border-rose-200";
+  }
+}
+
 export interface FilterCatalogOptions {
-  garments: Garment[];
+  products: Product[];
   category: CategoryFilter;
   waist: WaistFilter;
   inStockOnly: boolean;
+  lowStockThreshold: number;
   queries: string[];
   sortBy: SortOption;
 }
 
 /** Shared filter & sort helper used by both Home catalog and CategoryPage. */
-export function filterAndSortGarments({
-  garments,
+export function filterAndSortProducts({
+  products,
   category,
   waist,
   inStockOnly,
+  lowStockThreshold,
   queries,
   sortBy
-}: FilterCatalogOptions): Garment[] {
+}: FilterCatalogOptions): Product[] {
   const activeQueries = queries
     .map((q) => q.trim().toLowerCase())
     .filter((q) => q.length > 0);
 
-  let list = garments.filter((item) => {
-    if (inStockOnly && item.status === "sold_out") return false;
+  let list = products.filter((item) => {
+    if (!item.published) return false;
+    const status = getProductStatus(item, lowStockThreshold);
+    if (inStockOnly && status === "sold_out") return false;
     if (category !== "All" && item.category !== category) return false;
-    if (waist !== "All" && !item.sizes[waist]) return false;
+    if (waist !== "All" && (item.stock[waist] || 0) <= 0) return false;
     if (activeQueries.length > 0) {
       const hay =
         `${item.title} ${item.color} ${item.specs} ${item.category}`.toLowerCase();

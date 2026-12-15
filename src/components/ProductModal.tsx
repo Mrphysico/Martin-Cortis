@@ -1,5 +1,11 @@
 import { ALL_WAIST_SIZES } from "../data/garments";
+import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
+import {
+  getProductSizesAvailability,
+  getProductStatus,
+  getProductStockLabel
+} from "../lib/db";
 import {
   formatINR,
   getCategoryLabel,
@@ -10,6 +16,7 @@ const MODAL_FALLBACK_IMAGE =
   "https://placehold.co/800x1066/EAE3D2/1C1A17?text=MARTIN+CORTIS";
 
 export function ProductModal() {
+  const { settings } = useSettings();
   const {
     activeModalItem,
     isProductModalOpen,
@@ -22,7 +29,16 @@ export function ProductModal() {
     addToBag
   } = useStore();
 
-  const soldOut = activeModalItem?.status === "sold_out";
+  const status = activeModalItem
+    ? getProductStatus(activeModalItem, settings.lowStockThreshold)
+    : "in_stock";
+  const stockLabel = activeModalItem
+    ? getProductStockLabel(activeModalItem, settings.lowStockThreshold)
+    : "In Stock";
+  const sizesAvail = activeModalItem
+    ? getProductSizesAvailability(activeModalItem)
+    : null;
+  const soldOut = status === "sold_out";
 
   return (
     <div
@@ -80,12 +96,12 @@ export function ProductModal() {
                   className={
                     activeModalItem
                       ? `px-2.5 py-0.5 rounded text-[10px] font-semibold ${getStockBadgeStyle(
-                          activeModalItem.status
+                          status
                         )}`
                       : "px-2.5 py-0.5 rounded text-[11px] font-medium"
                   }
                 >
-                  {activeModalItem ? activeModalItem.stockLabel : "In Stock"}
+                  {stockLabel}
                 </span>
               </div>
 
@@ -117,8 +133,9 @@ export function ProductModal() {
                 </div>
                 <div id="modal-size-grid" className="grid grid-cols-5 gap-2">
                   {activeModalItem &&
+                    sizesAvail &&
                     ALL_WAIST_SIZES.map((sz) => {
-                      const avail = activeModalItem.sizes[sz];
+                      const avail = sizesAvail[sz];
                       const isSel = modalChosenSize === sz && avail;
                       if (!avail) {
                         return (

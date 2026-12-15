@@ -1,0 +1,161 @@
+export type WaistSize = "28" | "30" | "32" | "34" | "36";
+
+export type ProductCategory =
+  | "Engineered Cargos"
+  | "Lightweight Cargos"
+  | "Trousers";
+
+export type StockStatus = "in_stock" | "low_stock" | "sold_out";
+
+export type Role = "customer" | "admin";
+
+export interface Address {
+  id: string;
+  fullName: string;
+  mobile: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  isDefault: boolean;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  mobile: string;
+  passwordHash: string;
+  role: Role;
+  blocked: boolean;
+  createdAt: string;
+  addresses: Address[];
+}
+
+export interface AuthSession {
+  id: string;
+  name: string;
+  email: string;
+  mobile: string;
+  role: Role;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  title: string;
+  category: ProductCategory;
+  color: string;
+  price: number;
+  compareAtPrice?: number;
+  specs: string;
+  description: string;
+  image: string;
+  gallery?: string[];
+  stock: Record<WaistSize, number>;
+  featured: boolean;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OrderStatus =
+  | "placed"
+  | "confirmed"
+  | "packed"
+  | "shipped"
+  | "out_for_delivery"
+  | "delivered"
+  | "cancelled"
+  | "return_requested"
+  | "returned";
+
+export interface OrderItem {
+  productId: string;
+  title: string;
+  image: string;
+  size: string;
+  qty: number;
+  price: number;
+}
+
+export interface OrderTimelineEntry {
+  status: OrderStatus;
+  at: string;
+  note?: string;
+  by: "system" | "admin" | "customer";
+}
+
+export interface Order {
+  id: string;
+  userId: string;
+  customerName: string;
+  customerEmail: string;
+  customerMobile: string;
+  items: OrderItem[];
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  total: number;
+  couponCode?: string;
+  address: Address;
+  paymentMethod: "COD" | "UPI" | "CARD";
+  paymentStatus: "pending" | "paid" | "refunded";
+  status: OrderStatus;
+  courier?: string;
+  trackingNumber?: string;
+  expectedDelivery?: string;
+  timeline: OrderTimelineEntry[];
+  adminNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Coupon {
+  code: string;
+  type: "percent" | "flat";
+  value: number;
+  minSubtotal: number;
+  active: boolean;
+  expiresAt?: string;
+  usedCount: number;
+}
+
+export interface Settings {
+  storeName: string;
+  freeShippingThreshold: number;
+  shippingFee: number;
+  lowStockThreshold: number;
+  supportEmail: string;
+  supportPhone: string;
+  announcement?: string;
+}
+
+export interface ActivityLog {
+  id: string;
+  at: string;
+  adminId: string;
+  adminName: string;
+  action: string;
+  entity: "product" | "order" | "user" | "coupon" | "settings";
+  entityId?: string;
+  detail?: string;
+}
+
+export interface AdminActor {
+  id: string;
+  name: string;
+}
+
+export interface StoreDatabaseSnapshot {
+  version: 1;
+  exportedAt: string;
+  products: Product[];
+  users: User[];
+  orders: Order[];
+  orderCounter: number;
+  coupons: Coupon[];
+  settings: Settings;
+  activity: ActivityLog[];
+}

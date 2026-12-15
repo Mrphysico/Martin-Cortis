@@ -1,19 +1,35 @@
-import { ALL_WAIST_SIZES, type Garment } from "../data/garments";
+import { ALL_WAIST_SIZES } from "../data/garments";
+import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
+import {
+  getProductSizesAvailability,
+  getProductStatus,
+  getProductStockLabel
+} from "../lib/db";
 import { formatINR, getDefaultSize, getStockBadgeStyle } from "../lib/format";
+import type { Product } from "../types";
 
 const CARD_FALLBACK_IMAGE =
   "https://placehold.co/600x800/EAE3D2/1C1A17?text=MARTIN+CORTIS";
 
 interface GarmentCardProps {
-  item: Garment;
+  item: Product;
+  previewOnly?: boolean;
 }
 
-export function GarmentCard({ item }: GarmentCardProps) {
+export function GarmentCard({ item, previewOnly = false }: GarmentCardProps) {
   const { cardChosenSize, setCardSize, addToBag, openProductModal } = useStore();
+  const { settings } = useSettings();
 
-  const isSoldOut = item.status === "sold_out";
-  const activeSz = cardChosenSize[item.id] || getDefaultSize(item);
+  const status = getProductStatus(item, settings.lowStockThreshold);
+  const stockLabel = getProductStockLabel(item, settings.lowStockThreshold);
+  const sizesAvail = getProductSizesAvailability(item);
+
+  const isSoldOut = status === "sold_out";
+  const activeSz =
+    cardChosenSize[item.id] && sizesAvail[cardChosenSize[item.id]]
+      ? cardChosenSize[item.id]
+      : getDefaultSize(item);
 
   return (
     <article className="garment-card flex flex-col justify-between bg-newsprint border border-ruleLine rounded overflow-hidden">
@@ -21,11 +37,13 @@ export function GarmentCard({ item }: GarmentCardProps) {
         {/* 3:4 Editorial Photo */}
         <div
           data-open-item={item.id}
-          onClick={() => openProductModal(item.id)}
+          onClick={() => {
+            if (!previewOnly) openProductModal(item.id);
+          }}
           className="relative aspect-[3/4] bg-newsprintWarm overflow-hidden cursor-pointer border-b border-ruleLine"
         >
           <img
-            src={item.image}
+            src={item.image || CARD_FALLBACK_IMAGE}
             alt={item.title}
             loading="lazy"
             onError={(e) => {
@@ -39,10 +57,10 @@ export function GarmentCard({ item }: GarmentCardProps) {
           />
           <span
             className={`absolute top-3 left-3 px-2.5 py-1 rounded text-[10px] tracking-wider font-semibold ${getStockBadgeStyle(
-              item.status
+              status
             )}`}
           >
-            {item.stockLabel}
+            {stockLabel}
           </span>
         </div>
 
@@ -51,7 +69,9 @@ export function GarmentCard({ item }: GarmentCardProps) {
           <div className="flex items-start justify-between gap-2">
             <h3
               data-open-item={item.id}
-              onClick={() => openProductModal(item.id)}
+              onClick={() => {
+                if (!previewOnly) openProductModal(item.id);
+              }}
               className="font-serif text-xl leading-snug text-ink hover:text-rust transition-colors cursor-pointer"
             >
               {item.title}
@@ -68,7 +88,7 @@ export function GarmentCard({ item }: GarmentCardProps) {
       <div className="px-4 pb-4 pt-2.5 border-t border-ruleLine/70 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1" aria-label="Select waist size">
           {ALL_WAIST_SIZES.map((sz) => {
-            const avail = item.sizes[sz];
+            const avail = sizesAvail[sz];
             const isSelected = activeSz === sz && avail;
             if (!avail) {
               return (
@@ -85,7 +105,9 @@ export function GarmentCard({ item }: GarmentCardProps) {
                 key={sz}
                 type="button"
                 data-card-size={`${item.id}:${sz}`}
-                onClick={() => setCardSize(item.id, sz)}
+                onClick={() => {
+                  if (!previewOnly) setCardSize(item.id, sz);
+                }}
                 className={`px-2 py-1 rounded text-[11px] border transition-colors cursor-pointer ${
                   isSelected
                     ? "bg-ink text-newsprint border-ink font-medium"
@@ -110,7 +132,9 @@ export function GarmentCard({ item }: GarmentCardProps) {
           <button
             type="button"
             data-quick-add={item.id}
-            onClick={() => addToBag(item, activeSz, 1)}
+            onClick={() => {
+              if (!previewOnly) addToBag(item, activeSz, 1);
+            }}
             className="px-3 py-1.5 rounded bg-rust hover:bg-rustHover text-newsprint text-[11px] font-medium transition-colors cursor-pointer shrink-0"
           >
             + Add

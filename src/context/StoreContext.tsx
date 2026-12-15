@@ -7,8 +7,12 @@ import {
   useState,
   type ReactNode
 } from "react";
-import { GARMENTS, type Garment, type WaistSize } from "../data/garments";
+import { GARMENTS } from "../data/garments";
+import { getProductStatus, STORAGE_KEYS } from "../lib/db";
 import { getDefaultSize } from "../lib/format";
+import type { Product, WaistSize } from "../types";
+import { useProducts } from "./ProductsContext";
+import { useSettings } from "./SettingsContext";
 
 export interface BagItem {
   id: string;
@@ -36,7 +40,7 @@ interface StoreContextValue {
   closeMobileMenu: () => void;
 
   // Product modal state
-  activeModalItem: Garment | null;
+  activeModalItem: Product | null;
   isProductModalOpen: boolean;
   modalChosenSize: WaistSize;
   setModalChosenSize: (size: WaistSize) => void;
@@ -49,16 +53,15 @@ interface StoreContextValue {
   // Bag state
   bag: BagItem[];
   isBagOpen: boolean;
-  bagConfirmed: boolean;
   totalUnits: number;
   subtotal: number;
   openBagDrawer: () => void;
   closeBagDrawer: () => void;
-  addToBag: (item: Garment, size: WaistSize, qty: number) => void;
+  addToBag: (item: Product, size: WaistSize, qty: number) => void;
   decrementBagItem: (index: number) => void;
   incrementBagItem: (index: number) => void;
   removeBagItem: (index: number) => void;
-  checkoutBag: () => void;
+  clearBag: () => void;
   closeAllOverlays: () => void;
 }
 
@@ -75,21 +78,69 @@ const INITIAL_BAG: BagItem[] = [
   }
 ];
 
+function readInitialBag(): BagItem[] {
+  try {
+    if (typeof window === "undefined") return INITIAL_BAG;
+    const raw = window.localStorage.getItem(STORAGE_KEYS.BAG);
+    if (raw === null) return INITIAL_BAG;
+    const parsed = JSON.parse(raw) as BagItem[];
+    return Array.isArray(parsed) ? parsed : INITIAL_BAG;
+  } catch {
+    return INITIAL_BAG;
+  }
+}
+
+function persistBag(items: BagItem[]): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(STORAGE_KEYS.BAG, JSON.stringify(items));
+    }
+  } catch {
+    // Ignore storage errors cleanly
+  }
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const { publishedProducts } = useProducts();
+  const { settings } = useSettings();
+
   const [headerSearchQuery, setHeaderSearchQuery] = useState<string>("");
   const [cardChosenSize, setCardChosenSize] = useState<Record<string, WaistSize>>({});
 
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
-  const [activeModalItem, setActiveModalItem] = useState<Garment | null>(null);
+  const [activeModalId, setActiveModalId] = useState<string | null>(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState<boolean>(false);
   const [modalChosenSize, setModalChosenSize] = useState<WaistSize>("32");
   const [modalQty, setModalQty] = useState<number>(1);
 
-  const [bag, setBag] = useState<BagItem[]>(INITIAL_BAG);
+  const [bag, setBag] = useState<BagItem[]>(() => readInitialBag());
   const [isBagOpen, setIsBagOpen] = useState<boolean>(false);
-  const [bagConfirmed, setBagConfirmed] = useState<boolean>(false);
+
+  const activeModalItem = useMemo(
+    () =>
+      activeModalId
+        ? publishedProducts.find((p) => p.id === activeModalId) || null
+        : null,
+    [activeModalId, publishedProducts]
+  );
+
+  // Persist bag to localStorage whenever it changes
+  useEffect(() => {
+    persistBag(bag);
+  }, [bag]);
+
+  // Cross-tab sync for bag
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.BAG) {
+        setBag(readInitialBag());
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
 
   const setCardSize = useCallback((id: string, size: WaistSize) => {
     setCardChosenSize((prev) => ({ ...prev, [id]: size }));
@@ -109,15 +160,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const openProductModal = useCallback(
     (id: string) => {
-      const item = GARMENTS.find((g) => g.id === id);
+      const item = publishedProducts.find((g) => g.id === id);
       if (!item) return;
 
-      setActiveModalItem(item);
+      setActiveModalId(item.id);
       setModalQty(1);
       setModalChosenSize(cardChosenSize[item.id] || getDefaultSize(item));
       setIsProductModalOpen(true);
     },
-    [cardChosenSize]
+    [cardChosenSize, publishedProducts]
   );
 
   const closeProductModal = useCallback(() => {
@@ -147,29 +198,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     document.body.style.overflow = "";
   }, []);
 
-  const addToBag = useCallback((item: Garment, size: WaistSize, qty: number) => {
-    setBag((prev) => {
-      const idx = prev.findIndex((entry) => entry.id === item.id && entry.size === size);
-      if (idx !== -1) {
-        return prev.map((entry, i) =>
-          i === idx ? { ...entry, qty: entry.qty + qty } : entry
-        );
-      }
-      return [
-        ...prev,
-        {
-          id: item.id,
-          title: item.title,
-          price: item.price,
-          size,
-          qty,
-          image: item.image
+  const addToBag = useCallback(
+    (item: Product, size: WaistSize, qty: number) => {
+      if (getProductStatus(item, settings.lowStockThreshold) === "sold_out") return;
+      setBag((prev) => {
+        const idx = prev.findIndex((entry) => entry.id === item.id && entry.size === size);
+        if (idx !== -1) {
+          return prev.map((entry, i) =>
+            i === idx ? { ...entry, qty: entry.qty + qty } : entry
+          );
         }
-      ];
-    });
-    setBagConfirmed(false);
-    setIsBagOpen(true);
-  }, []);
+        return [
+          ...prev,
+          {
+            id: item.id,
+            title: item.title,
+            price: item.price,
+            size,
+            qty,
+            image: item.image
+          }
+        ];
+      });
+      setIsBagOpen(true);
+    },
+    [settings.lowStockThreshold]
+  );
 
   const decrementBagItem = useCallback((index: number) => {
     setBag((prev) =>
@@ -193,12 +247,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setBag((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
-  const checkoutBag = useCallback(() => {
-    setBag((prev) => {
-      if (prev.length === 0) return prev;
-      setBagConfirmed(true);
-      return [];
-    });
+  const clearBag = useCallback(() => {
+    setBag([]);
   }, []);
 
   const totalUnits = useMemo(
@@ -252,7 +302,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     closeProductModal,
     bag,
     isBagOpen,
-    bagConfirmed,
     totalUnits,
     subtotal,
     openBagDrawer,
@@ -261,7 +310,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     decrementBagItem,
     incrementBagItem,
     removeBagItem,
-    checkoutBag,
+    clearBag,
     closeAllOverlays
   };
 
