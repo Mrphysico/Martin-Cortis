@@ -40,6 +40,11 @@ export function Header() {
     }
   };
 
+  const handleMobileTrackOrder = () => {
+    closeMobileMenu();
+    openBagDrawer();
+  };
+
   const isAuthPage =
     location.pathname === "/login" || location.pathname === "/signup";
   const accountLinkTo = user ? "/account" : "/login";
@@ -47,9 +52,9 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-[#EAEAEA]">
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 h-[72px] grid grid-cols-3 items-center">
-        {/* Left Navigation Links */}
-        <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 text-[13px] text-[#1D1D1D]">
+      <div className="max-w-[1400px] mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-10 h-[72px] grid grid-cols-[auto_1fr_auto] min-[380px]:grid-cols-[1fr_auto_1fr] items-center">
+        {/* Left Navigation Links (Desktop) */}
+        <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 text-[13px] text-[#1D1D1D] min-w-0">
           <NavLink
             to="/men"
             className={({ isActive }) =>
@@ -90,7 +95,7 @@ export function Header() {
         </nav>
 
         {/* Mobile Menu Button (Left on Mobile/Tablet) */}
-        <div className="flex lg:hidden items-center">
+        <div className="flex lg:hidden items-center min-w-0">
           <button
             id="mobile-menu-btn"
             type="button"
@@ -109,29 +114,29 @@ export function Header() {
           <Link
             to="/"
             onClick={handleLogoClick}
-            className="inline-flex items-center gap-2.5 group"
+            className="inline-flex items-center gap-2 sm:gap-2.5 group whitespace-nowrap shrink-0"
             aria-label="Martin Cortis Home"
           >
-            <svg className="w-6 h-7 text-ink shrink-0" viewBox="0 0 28 34" fill="currentColor" aria-hidden="true">
+            <svg className="w-5 h-6 sm:w-6 sm:h-7 text-ink shrink-0" viewBox="0 0 28 34" fill="currentColor" aria-hidden="true">
               <path d="M14 2L16.5 7.5L14 10L11.5 7.5L14 2Z" />
               <path d="M12.5 11H15.5L17.5 29H10.5L12.5 11Z" />
               <path d="M9 14L20 11.5L19.5 13.5L9.5 16L9 14Z" />
               <rect x="8.5" y="30" width="11" height="2" rx="0.5" />
             </svg>
-            <span className="font-crest text-base sm:text-lg leading-[1.05] tracking-[0.18em] uppercase text-ink font-semibold text-left">
+            <span className="font-crest text-[13px] min-[380px]:text-base sm:text-lg leading-[1.05] tracking-[0.18em] uppercase text-ink font-semibold text-left">
               MARTIN<br />CORTIS
             </span>
           </Link>
         </div>
 
         {/* Right Utility Icons: Search, Account, Bag with Rust Badge */}
-        <div className="flex items-center justify-end gap-2 sm:gap-4">
+        <div className="flex items-center justify-end gap-0 sm:gap-3 min-w-0">
           <button
             id="open-order-btn"
             type="button"
             aria-label="Track order"
             onClick={openBagDrawer}
-            className="px-2 py-2 text-[13px] text-ink hover:text-rust transition-colors cursor-pointer"
+            className="hidden md:inline-flex items-center px-2 py-2 text-[13px] text-ink hover:text-rust transition-colors cursor-pointer whitespace-nowrap"
           >
             Track Order
           </button>
@@ -140,7 +145,7 @@ export function Header() {
             type="button"
             aria-label="Search garments"
             onClick={toggleSearchBar}
-            className="p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
+            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2.5 sm:p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
           >
             <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
               <circle cx="11" cy="11" r="7" />
@@ -153,7 +158,7 @@ export function Header() {
             to={accountLinkTo}
             state={accountLinkState}
             aria-label="Customer account"
-            className="relative p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
+            className="relative min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2.5 sm:p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
           >
             <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
               <circle cx="12" cy="8" r="3.5" />
@@ -162,7 +167,7 @@ export function Header() {
             {user && (
               <span
                 aria-hidden="true"
-                className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rust"
+                className="absolute top-2 right-2 w-2 h-2 rounded-full bg-rust ring-2 ring-white"
               />
             )}
           </Link>
@@ -172,7 +177,7 @@ export function Header() {
             type="button"
             aria-label="Open shopping bag"
             onClick={openBagDrawer}
-            className="relative p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
+            className="relative min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2.5 sm:p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
           >
             <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
               <path d="M6 8h12l1 12H5L6 8z" />
@@ -180,7 +185,7 @@ export function Header() {
             </svg>
             <span
               id="header-bag-count"
-              className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rust text-newsprint text-[10px] font-semibold flex items-center justify-center"
+              className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rust text-newsprint text-[10px] font-semibold flex items-center justify-center"
             >
               {totalUnits}
             </span>
@@ -255,10 +260,17 @@ export function Header() {
         <Link
           to="/#our-story"
           onClick={handleOurStoryClick}
-          className="mobile-nav-btn block py-2.5 text-sm"
+          className="mobile-nav-btn block py-2.5 text-sm border-b border-ruleLine/60"
         >
           Our story
         </Link>
+        <button
+          type="button"
+          onClick={handleMobileTrackOrder}
+          className="mobile-nav-btn block w-full text-left py-2.5 text-sm md:hidden"
+        >
+          Track Order
+        </button>
       </div>
     </header>
   );
