@@ -7,17 +7,8 @@ import {
   useState,
   type ReactNode
 } from "react";
-import {
-  GARMENTS,
-  type Garment,
-  type GarmentCategory,
-  type WaistSize
-} from "../data/garments";
+import { GARMENTS, type Garment, type WaistSize } from "../data/garments";
 import { getDefaultSize } from "../lib/format";
-
-export type CategoryFilter = "All" | GarmentCategory;
-export type WaistFilter = "All" | WaistSize;
-export type SortOption = "featured" | "price-asc" | "price-desc";
 
 export interface BagItem {
   id: string;
@@ -29,22 +20,13 @@ export interface BagItem {
 }
 
 interface StoreContextValue {
-  // Catalog filters & state
-  selectedCategory: CategoryFilter;
-  setSelectedCategory: (category: CategoryFilter) => void;
-  selectedWaist: WaistFilter;
-  setSelectedWaist: (waist: WaistFilter) => void;
-  inStockOnly: boolean;
-  setInStockOnly: (value: boolean) => void;
-  searchQuery: string;
-  setSearchQuery: (query: string) => void;
-  sortBy: SortOption;
-  setSortBy: (sort: SortOption) => void;
+  // Shared header search query across pages
+  headerSearchQuery: string;
+  setHeaderSearchQuery: (query: string) => void;
+
+  // Per-card chosen waist sizes
   cardChosenSize: Record<string, WaistSize>;
   setCardSize: (id: string, size: WaistSize) => void;
-  filteredGarments: Garment[];
-  resetAllFilters: () => void;
-  navigateToCategory: (category: GarmentCategory) => void;
 
   // Header UI state
   isSearchOpen: boolean;
@@ -77,11 +59,7 @@ interface StoreContextValue {
   incrementBagItem: (index: number) => void;
   removeBagItem: (index: number) => void;
   checkoutBag: () => void;
-
-  // Account modal state
-  isAccountOpen: boolean;
-  openAccountModal: () => void;
-  closeAccountModal: () => void;
+  closeAllOverlays: () => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -98,11 +76,7 @@ const INITIAL_BAG: BagItem[] = [
 ];
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>("All");
-  const [selectedWaist, setSelectedWaist] = useState<WaistFilter>("All");
-  const [inStockOnly, setInStockOnly] = useState<boolean>(true);
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [sortBy, setSortBy] = useState<SortOption>("featured");
+  const [headerSearchQuery, setHeaderSearchQuery] = useState<string>("");
   const [cardChosenSize, setCardChosenSize] = useState<Record<string, WaistSize>>({});
 
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
@@ -117,45 +91,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [isBagOpen, setIsBagOpen] = useState<boolean>(false);
   const [bagConfirmed, setBagConfirmed] = useState<boolean>(false);
 
-  const [isAccountOpen, setIsAccountOpen] = useState<boolean>(false);
-
-  const filteredGarments = useMemo(() => {
-    let list = GARMENTS.filter((item) => {
-      if (inStockOnly && item.status === "sold_out") return false;
-      if (selectedCategory !== "All" && item.category !== selectedCategory) return false;
-      if (selectedWaist !== "All" && !item.sizes[selectedWaist]) return false;
-      if (searchQuery.trim() !== "") {
-        const q = searchQuery.toLowerCase();
-        const hay = `${item.title} ${item.color} ${item.specs} ${item.category}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    if (sortBy === "price-asc") {
-      list = [...list].sort((a, b) => a.price - b.price);
-    } else if (sortBy === "price-desc") {
-      list = [...list].sort((a, b) => b.price - a.price);
-    }
-
-    return list;
-  }, [inStockOnly, selectedCategory, selectedWaist, searchQuery, sortBy]);
-
   const setCardSize = useCallback((id: string, size: WaistSize) => {
     setCardChosenSize((prev) => ({ ...prev, [id]: size }));
-  }, []);
-
-  const resetAllFilters = useCallback(() => {
-    setSelectedCategory("All");
-    setSelectedWaist("All");
-    setInStockOnly(true);
-    setSearchQuery("");
-  }, []);
-
-  const navigateToCategory = useCallback((category: GarmentCategory) => {
-    setSelectedCategory(category);
-    setIsMobileMenuOpen(false);
-    document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" });
   }, []);
 
   const toggleSearchBar = useCallback(() => {
@@ -201,6 +138,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const closeBagDrawer = useCallback(() => {
     setIsBagOpen(false);
+  }, []);
+
+  const closeAllOverlays = useCallback(() => {
+    setIsProductModalOpen(false);
+    setIsBagOpen(false);
+    setIsMobileMenuOpen(false);
+    document.body.style.overflow = "";
   }, []);
 
   const addToBag = useCallback((item: Garment, size: WaistSize, qty: number) => {
@@ -257,14 +201,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const openAccountModal = useCallback(() => {
-    setIsAccountOpen(true);
-  }, []);
-
-  const closeAccountModal = useCallback(() => {
-    setIsAccountOpen(false);
-  }, []);
-
   const totalUnits = useMemo(
     () => bag.reduce((acc, item) => acc + item.qty, 0),
     [bag]
@@ -275,7 +211,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [bag]
   );
 
-  // Body scroll lock for Product Modal and Bag Drawer (Account modal does not lock scroll, same as original)
+  // Body scroll lock for Product Modal and Bag Drawer
   useEffect(() => {
     document.body.style.overflow = isProductModalOpen || isBagOpen ? "hidden" : "";
     return () => {
@@ -283,13 +219,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [isProductModalOpen, isBagOpen]);
 
-  // Escape key closes modals & bag drawer
+  // Escape key closes modal and bag drawer
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setIsProductModalOpen(false);
         setIsBagOpen(false);
-        setIsAccountOpen(false);
       }
     };
     document.addEventListener("keydown", handleKeyDown);
@@ -297,21 +232,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value: StoreContextValue = {
-    selectedCategory,
-    setSelectedCategory,
-    selectedWaist,
-    setSelectedWaist,
-    inStockOnly,
-    setInStockOnly,
-    searchQuery,
-    setSearchQuery,
-    sortBy,
-    setSortBy,
+    headerSearchQuery,
+    setHeaderSearchQuery,
     cardChosenSize,
     setCardSize,
-    filteredGarments,
-    resetAllFilters,
-    navigateToCategory,
     isSearchOpen,
     toggleSearchBar,
     isMobileMenuOpen,
@@ -338,14 +262,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     incrementBagItem,
     removeBagItem,
     checkoutBag,
-    isAccountOpen,
-    openAccountModal,
-    closeAccountModal
+    closeAllOverlays
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useStore(): StoreContextValue {
   const ctx = useContext(StoreContext);
   if (!ctx) {

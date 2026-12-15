@@ -1,7 +1,6 @@
-import { useStore } from "../context/StoreContext";
+import { Link } from "react-router-dom";
 
 export function Footer() {
-  const { navigateToCategory } = useStore();
   const currentYear = new Date().getFullYear();
 
   return (
@@ -10,7 +9,7 @@ export function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-ruleLine text-xs">
           <div className="space-y-2">
             <span className="font-crest text-lg tracking-[0.18em] uppercase font-semibold text-ink block">
-              ITALIAN COLONY
+              MARTIN CORTIS
             </span>
             <p className="text-inkMuted leading-relaxed">
               Engineered cargos &amp; everyday utility trousers built for rides, treks, flights, and long workdays.
@@ -21,34 +20,19 @@ export function Footer() {
             <h4 className="uppercase tracking-wider font-semibold text-ink mb-2">Collections</h4>
             <ul className="space-y-1.5 text-inkMuted">
               <li>
-                <button
-                  type="button"
-                  data-nav-cat="Engineered Cargos"
-                  onClick={() => navigateToCategory("Engineered Cargos")}
-                  className="hover:text-ink cursor-pointer"
-                >
+                <Link to="/men" className="hover:text-ink cursor-pointer">
                   Mens (280 GSM)
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  data-nav-cat="Lightweight Cargos"
-                  onClick={() => navigateToCategory("Lightweight Cargos")}
-                  className="hover:text-ink cursor-pointer"
-                >
+                <Link to="/women" className="hover:text-ink cursor-pointer">
                   Women (210 GSM)
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  data-nav-cat="Trousers"
-                  onClick={() => navigateToCategory("Trousers")}
-                  className="hover:text-ink cursor-pointer"
-                >
+                <Link to="/accessories" className="hover:text-ink cursor-pointer">
                   Accessories
-                </button>
+                </Link>
               </li>
             </ul>
           </div>
@@ -64,9 +48,16 @@ export function Footer() {
 
           <div>
             <h4 className="uppercase tracking-wider font-semibold text-ink mb-2">Customer Desk</h4>
-            <p className="text-inkMuted">support@italiancolony.com</p>
+            <p className="text-inkMuted">support@martincortis.com</p>
             <p className="text-inkMuted mt-1">Mon – Sat: 10:00 AM – 7:00 PM IST</p>
-            <a href="#top" className="inline-block mt-3 underline underline-offset-4 text-rust font-medium">
+            <a
+              href="#top"
+              onClick={(e) => {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="inline-block mt-3 underline underline-offset-4 text-rust font-medium"
+            >
               Back to top &uarr;
             </a>
           </div>
@@ -74,7 +65,7 @@ export function Footer() {
 
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-inkMuted">
           <p>
-            &copy; <span id="footer-year">{currentYear}</span> Italian Colony. All rights reserved.
+            &copy; <span id="footer-year">{currentYear}</span> Martin Cortis. All rights reserved.
           </p>
           <p>Printed in Newsprint Edition &bull; Ready-to-Ship Inventory</p>
         </div>

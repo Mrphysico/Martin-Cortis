@@ -7,7 +7,7 @@ import {
 } from "../lib/format";
 
 const MODAL_FALLBACK_IMAGE =
-  "https://placehold.co/800x1066/EAE3D2/1C1A17?text=ITALIAN+COLONY";
+  "https://placehold.co/800x1066/EAE3D2/1C1A17?text=MARTIN+CORTIS";
 
 export function ProductModal() {
   const {

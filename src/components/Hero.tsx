@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 export function Hero() {
   return (
     <section className="relative border-b border-ruleLine overflow-hidden bg-white" aria-label="Engineered Cargos">
@@ -28,12 +30,12 @@ export function Hero() {
             </p>
 
             <div>
-              <a
-                href="#catalog"
+              <Link
+                to="/men"
                 className="inline-flex items-center justify-center px-[26px] py-[13px] rounded-[2px] bg-[#B84A1A] hover:bg-[#9A3B12] text-white text-[13px] font-medium tracking-[0.02em] transition-colors"
               >
                 Shop Engineered Cargos
-              </a>
+              </Link>
             </div>
           </div>
         </div>

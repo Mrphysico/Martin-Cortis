@@ -11,7 +11,7 @@ export function OurStory() {
               Classic Italian Pattern-Making Meets Everyday Utility
             </h2>
             <p className="text-sm text-inkMuted leading-relaxed">
-              Italian Colony began with a simple frustration: technical outdoor pants looked out of place in a meeting, while tailored trousers couldn’t survive a weekend ride. By combining structured trouser waistbands with rugged ripstop and twill weaves, we craft one dependable pair of pants you can reach for every morning.
+              Martin Cortis began with a simple frustration: technical outdoor pants looked out of place in a meeting, while tailored trousers couldn’t survive a weekend ride. By combining structured trouser waistbands with rugged ripstop and twill weaves, we craft one dependable pair of pants you can reach for every morning.
             </p>
             <div className="pt-2 flex flex-wrap gap-6 text-xs text-ink">
               <div>

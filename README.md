@@ -1,20 +1,21 @@
-# ITALIAN COLONY — Engineered Cargos & Utility Trousers
+# MARTIN CORTIS — Engineered Cargos & Utility Trousers
 
-Editorial storefront for **Italian Colony**, built with **Vite**, **React 18**, **TypeScript**, and **Tailwind CSS v3.4**. Designed around a crisp newsprint-and-terracotta palette with interactive catalog filtering, garment quick-view modals, a slide-over shopping bag drawer, and a draggable before/after shirt comparison slider.
+Editorial storefront for **Martin Cortis**, built with **Vite**, **React 18**, **TypeScript**, and **Tailwind CSS v3.4**. Designed around a crisp newsprint-and-terracotta palette with multi-page category routing, catalog filtering, garment quick-view modals, member authentication, a slide-over shopping bag drawer, and a draggable before/after shirt comparison slider.
 
 ## Features
 
-- **Editorial Header & Navigation** — Sticky header with brand crest, category quick-jump links (`Mens`, `Women`, `Accessories`, `Our story`), expandable search bar synced with the catalog filter, mobile dropdown navigation, `Track Order` trigger, account modal trigger, and live bag counter badge.
-- **Hero & Trust Bar** — Full-bleed mountain rider hero banner paired with a 4-column dispatch & review summary bar.
-- **Filterable Garment Ledger** — Live filtering by collection category, waist size (`28"`–`36"`), color/fabric/title search, availability (`In Stock Only` vs. `Show All (incl. Sold Out)`), and price sorting (`Featured`, `Low to High`, `High to Low`), plus per-card waist pill selection and `+ Add` quick-add.
+- **Editorial Header & Navigation** — Sticky header with brand crest, category links (`/men`, `/women`, `/accessories`, `/#our-story`), expandable search bar shared across pages, mobile dropdown navigation, `Track Order` trigger, account/login link with active session indicator, and persistent bag counter badge.
+- **Dedicated Category Pages (React Router v6)** — Separate routes for `/`, `/men` (Mens Engineered Cargos), `/women` (Women Lightweight Cargos), `/accessories` (Accessories & Utility Trousers), `/login`, `/signup`, `/account`, and `*` (Not Found), with automatic scroll-to-top and `/#our-story` hash scrolling.
+- **Filterable Garment Ledger** — Live filtering by waist size (`28"`–`36"`), color/fabric/title search, availability (`In Stock Only` vs. `Show All (incl. Sold Out)`), and price sorting (`Featured`, `Low to High`, `High to Low`), plus per-card waist pill selection and `+ Add` quick-add.
 - **Quick-View Garment Modal** — Full garment specifications, 5-column waist selector with unavailable sizes struck through, quantity stepper (`1`–`8`), sold-out state handling, body scroll lock, and `Escape` / backdrop dismissal.
-- **Slide-Over Shopping Bag Drawer** — Pre-seeded initial bag item, line-item quantity steppers and removal, live INR (`₹`) subtotal, dynamic free-shipping threshold tracker (`₹1,999`), and `Proceed to Dispatch` confirmation state.
+- **Slide-Over Shopping Bag Drawer** — Persistent bag across routes with line-item quantity steppers and removal, live INR (`₹`) subtotal, dynamic free-shipping threshold tracker (`₹1,999`), and `Proceed to Dispatch` confirmation state.
+- **Member Authentication (Demo)** — Client-side login (`/login` with password Show/Hide toggle, "Forgot password?", and One-Time Code flow), sign-up (`/signup` with Indian `+91` mobile chip and validation), and `/account` view backed by `src/lib/auth.ts` (`localStorage` + Web Crypto SHA-256 hashing).
 - **Before/After Comparison Slider** — Pointer-captured mouse/touch drag slider (`--p` CSS variable) with dynamic spec card fading and keyboard `ArrowLeft` / `ArrowRight` support.
-- **Customer Ledger Modal & Colophon Footer** — Quick OTP sign-in form with instant confirmation message and structured 4-column footer.
 
 ## Tech Stack
 
 - **Framework:** React 18 + TypeScript
+- **Routing:** React Router v6 (`react-router-dom`)
 - **Build Tool:** Vite
 - **Styling:** Tailwind CSS v3.4 (`tailwind.config.js` custom `newsprint`, `ink`, `ruleLine`, `rust` tokens + Google Fonts `Playfair Display`, `Cormorant Garamond`, `Inter`)
 
@@ -25,14 +26,28 @@ Editorial storefront for **Italian Colony**, built with **Vite**, **React 18**, 
 ├── public/assets/              # Local hero and comparison slider imagery
 ├── reference/reference.html    # Original static HTML reference
 ├── tailwind.config.js          # Custom newsprint & terracotta design tokens
+├── vercel.json                 # SPA fallback rewrite for Vercel hosting
 └── src/
     ├── main.tsx
-    ├── App.tsx
+    ├── App.tsx                 # Providers, BrowserRouter, ScrollToTop & Routes
     ├── index.css               # Tailwind directives + custom hero/overlay/slider CSS
-    ├── data/garments.ts        # Catalog inventory (GARMENTS) & waist size constants
-    ├── lib/format.ts           # INR formatting, default waist, badge & category helpers
-    ├── context/StoreContext.tsx# Filter, bag, modal, drawer & keyboard state
+    ├── data/garments.ts        # Catalog inventory (GARMENTS), waist sizes & category slugs
+    ├── lib/
+    │   ├── auth.ts             # Demo auth service & field validators
+    │   └── format.ts           # INR formatting, default waist, badge & category helpers
+    ├── context/
+    │   ├── AuthContext.tsx     # Auth session state (user, login, signup, logout)
+    │   └── StoreContext.tsx    # Shared bag, header search, modal & drawer state
+    ├── pages/
+    │   ├── HomePage.tsx
+    │   ├── CategoryPage.tsx
+    │   ├── LoginPage.tsx
+    │   ├── SignupPage.tsx
+    │   ├── AccountPage.tsx
+    │   └── NotFoundPage.tsx
     └── components/
+        ├── Layout.tsx
+        ├── ScrollToTop.tsx
         ├── Header.tsx
         ├── Hero.tsx
         ├── Catalog.tsx
@@ -41,8 +56,7 @@ Editorial storefront for **Italian Colony**, built with **Vite**, **React 18**, 
         ├── OurStory.tsx
         ├── Footer.tsx
         ├── ProductModal.tsx
-        ├── BagDrawer.tsx
-        └── AccountModal.tsx
+        └── BagDrawer.tsx
 ```
 
 ## Getting Started
@@ -59,3 +73,10 @@ npm run build     # Type-check with tsc and build production bundle
 npm run preview   # Preview the production build locally
 npm run lint      # Run ESLint across the workspace
 ```
+
+## Deployment (SPA Fallback)
+
+Deep links such as `/women`, `/men`, `/login`, and `/signup` require SPA fallback rewrites to `/index.html` when deployed to static hosts:
+
+- **Vercel:** Included in `vercel.json` (`"source": "/(.*)" -> "destination": "/index.html"`).
+- **Netlify:** Included in `public/_redirects` (`/* /index.html 200`).

@@ -1,43 +1,45 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { CATEGORY_LINKS, GARMENTS } from "../data/garments";
+import { useStore } from "../context/StoreContext";
 import {
-  useStore,
-  type CategoryFilter,
+  filterAndSortGarments,
   type SortOption,
   type WaistFilter
-} from "../context/StoreContext";
-import { getCategoryLabel } from "../lib/format";
+} from "../lib/format";
 import { GarmentCard } from "./GarmentCard";
 
-const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
-  { value: "All", label: "All Available" },
-  { value: "Engineered Cargos", label: "Mens" },
-  { value: "Lightweight Cargos", label: "Women" },
-  { value: "Trousers", label: "Accessories" }
-];
-
 export function Catalog() {
-  const {
-    selectedCategory,
-    setSelectedCategory,
-    selectedWaist,
-    setSelectedWaist,
-    inStockOnly,
-    setInStockOnly,
-    searchQuery,
-    setSearchQuery,
-    sortBy,
-    setSortBy,
-    filteredGarments,
-    resetAllFilters
-  } = useStore();
+  const { headerSearchQuery, setHeaderSearchQuery } = useStore();
+  const [selectedWaist, setSelectedWaist] = useState<WaistFilter>("All");
+  const [inStockOnly, setInStockOnly] = useState<boolean>(true);
+  const [localSearch, setLocalSearch] = useState<string>("");
+  const [sortBy, setSortBy] = useState<SortOption>("featured");
 
-  const catLabel =
-    selectedCategory === "All"
-      ? "all categories"
-      : getCategoryLabel(selectedCategory);
+  const filteredGarments = useMemo(
+    () =>
+      filterAndSortGarments({
+        garments: GARMENTS,
+        category: "All",
+        waist: selectedWaist,
+        inStockOnly,
+        queries: [localSearch, headerSearchQuery],
+        sortBy
+      }),
+    [selectedWaist, inStockOnly, localSearch, headerSearchQuery, sortBy]
+  );
+
   const waistLabel = selectedWaist === "All" ? "" : ` • Waist ${selectedWaist}"`;
   const summaryText = `Showing ${filteredGarments.length} ${
     filteredGarments.length === 1 ? "garment" : "garments"
-  } in ${catLabel}${waistLabel}${inStockOnly ? " (In Stock Only)" : " (All Stock)"}`;
+  } in all categories${waistLabel}${inStockOnly ? " (In Stock Only)" : " (All Stock)"}`;
+
+  const resetAllFilters = () => {
+    setSelectedWaist("All");
+    setInStockOnly(true);
+    setLocalSearch("");
+    setHeaderSearchQuery("");
+  };
 
   return (
     <section id="catalog" className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-12 sm:py-16">
@@ -81,26 +83,25 @@ export function Catalog() {
 
       {/* Filter Tabs, Waist Filter & Sort Controls */}
       <div className="py-5 border-b border-ruleLine flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        {/* Category Filter Tabs */}
+        {/* Category Filter Tabs ("All Available" stays on /, others navigate to category pages) */}
         <div id="category-tabs" className="flex flex-wrap items-center gap-2">
-          {CATEGORY_TABS.map((tab) => {
-            const isActive = selectedCategory === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                data-category={tab.value}
-                onClick={() => setSelectedCategory(tab.value)}
-                className={
-                  isActive
-                    ? "cat-tab active px-3.5 py-2 rounded bg-ink text-newsprint text-xs font-medium cursor-pointer"
-                    : "cat-tab px-3.5 py-2 rounded border border-ruleLine text-ink text-xs hover:border-ink cursor-pointer"
-                }
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            data-category="All"
+            className="cat-tab active px-3.5 py-2 rounded bg-ink text-newsprint text-xs font-medium cursor-pointer"
+          >
+            All Available
+          </button>
+          {CATEGORY_LINKS.map((cat) => (
+            <Link
+              key={cat.slug}
+              to={cat.path}
+              data-category={cat.category}
+              className="cat-tab px-3.5 py-2 rounded border border-ruleLine text-ink text-xs hover:border-ink cursor-pointer"
+            >
+              {cat.label}
+            </Link>
+          ))}
         </div>
 
         {/* Waist Size Filter + Search + Sort */}
@@ -127,8 +128,8 @@ export function Catalog() {
           <input
             id="catalog-search-input"
             type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={localSearch}
+            onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="Filter color or fabric..."
             aria-label="Filter garments"
             className="w-44 sm:w-52 px-3 py-2 rounded bg-newsprint border border-ruleLine text-xs text-ink placeholder:text-inkMuted focus:outline-none focus:border-ink"

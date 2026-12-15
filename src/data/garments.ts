@@ -5,6 +5,8 @@ export type GarmentCategory =
   | "Lightweight Cargos"
   | "Trousers";
 
+export type CategorySlug = "men" | "women" | "accessories";
+
 export type StockStatus = "in_stock" | "low_stock" | "sold_out";
 
 export interface Garment {
@@ -20,6 +22,62 @@ export interface Garment {
   image: string;
   description: string;
 }
+
+export interface CategoryMeta {
+  slug: CategorySlug;
+  category: GarmentCategory;
+  path: `/${CategorySlug}`;
+  label: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  pageTitle: string;
+}
+
+export const CATEGORY_SLUG_MAP: Record<CategorySlug, GarmentCategory> = {
+  men: "Engineered Cargos",
+  women: "Lightweight Cargos",
+  accessories: "Trousers"
+};
+
+export const CATEGORY_META: Record<CategorySlug, CategoryMeta> = {
+  men: {
+    slug: "men",
+    category: "Engineered Cargos",
+    path: "/men",
+    label: "Mens",
+    eyebrow: "MENS",
+    title: "Mens Engineered Cargos",
+    subtitle: "8-pocket stretch ripstop built for rides and treks",
+    pageTitle: "Mens — MARTIN CORTIS"
+  },
+  women: {
+    slug: "women",
+    category: "Lightweight Cargos",
+    path: "/women",
+    label: "Women",
+    eyebrow: "WOMEN",
+    title: "Women Lightweight Cargos",
+    subtitle: "Air-weave cotton cut for humid climates and long travel days",
+    pageTitle: "Women — MARTIN CORTIS"
+  },
+  accessories: {
+    slug: "accessories",
+    category: "Trousers",
+    path: "/accessories",
+    label: "Accessories",
+    eyebrow: "ACCESSORIES",
+    title: "Accessories & Utility Trousers",
+    subtitle: "Everyday utility trousers and finishing pieces",
+    pageTitle: "Accessories — MARTIN CORTIS"
+  }
+};
+
+export const CATEGORY_LINKS: CategoryMeta[] = [
+  CATEGORY_META.men,
+  CATEGORY_META.women,
+  CATEGORY_META.accessories
+];
 
 export const GARMENTS: Garment[] = [
   {

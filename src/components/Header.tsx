@@ -1,18 +1,21 @@
 import { useEffect, useRef } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { useStore } from "../context/StoreContext";
 
 export function Header() {
+  const { user } = useAuth();
+  const location = useLocation();
   const {
     totalUnits,
-    searchQuery,
-    setSearchQuery,
+    headerSearchQuery,
+    setHeaderSearchQuery,
     isSearchOpen,
     toggleSearchBar,
     isMobileMenuOpen,
     toggleMobileMenu,
-    navigateToCategory,
-    openBagDrawer,
-    openAccountModal
+    closeMobileMenu,
+    openBagDrawer
   } = useStore();
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -23,38 +26,67 @@ export function Header() {
     }
   }, [isSearchOpen]);
 
+  const handleOurStoryClick = () => {
+    closeMobileMenu();
+    if (location.pathname === "/") {
+      document.getElementById("our-story")?.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
+  const handleLogoClick = () => {
+    closeMobileMenu();
+    if (location.pathname === "/") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const isAuthPage =
+    location.pathname === "/login" || location.pathname === "/signup";
+  const accountLinkTo = user ? "/account" : "/login";
+  const accountLinkState = !user && !isAuthPage ? { from: location } : undefined;
+
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-[#EAEAEA]">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 h-[72px] grid grid-cols-3 items-center">
         {/* Left Navigation Links */}
         <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 text-[13px] text-[#1D1D1D]">
-          <button
-            type="button"
-            data-nav-cat="Engineered Cargos"
-            onClick={() => navigateToCategory("Engineered Cargos")}
-            className="nav-link hover:text-rust transition-colors cursor-pointer"
+          <NavLink
+            to="/men"
+            className={({ isActive }) =>
+              `nav-link hover:text-rust transition-colors cursor-pointer${
+                isActive ? " text-rust" : ""
+              }`
+            }
           >
             Mens
-          </button>
-          <button
-            type="button"
-            data-nav-cat="Lightweight Cargos"
-            onClick={() => navigateToCategory("Lightweight Cargos")}
-            className="nav-link hover:text-rust transition-colors cursor-pointer"
+          </NavLink>
+          <NavLink
+            to="/women"
+            className={({ isActive }) =>
+              `nav-link hover:text-rust transition-colors cursor-pointer${
+                isActive ? " text-rust" : ""
+              }`
+            }
           >
             Women
-          </button>
-          <button
-            type="button"
-            data-nav-cat="Trousers"
-            onClick={() => navigateToCategory("Trousers")}
-            className="nav-link hover:text-rust transition-colors cursor-pointer"
+          </NavLink>
+          <NavLink
+            to="/accessories"
+            className={({ isActive }) =>
+              `nav-link hover:text-rust transition-colors cursor-pointer${
+                isActive ? " text-rust" : ""
+              }`
+            }
           >
             Accessories
-          </button>
-          <a href="#our-story" className="hover:text-rust transition-colors">
+          </NavLink>
+          <Link
+            to="/#our-story"
+            onClick={handleOurStoryClick}
+            className="hover:text-rust transition-colors"
+          >
             Our story
-          </a>
+          </Link>
         </nav>
 
         {/* Mobile Menu Button (Left on Mobile/Tablet) */}
@@ -74,7 +106,12 @@ export function Header() {
 
         {/* Center Brand Crest & Stacked Wordmark */}
         <div className="flex justify-center">
-          <a href="#top" className="inline-flex items-center gap-2.5 group" aria-label="Italian Colony Home">
+          <Link
+            to="/"
+            onClick={handleLogoClick}
+            className="inline-flex items-center gap-2.5 group"
+            aria-label="Martin Cortis Home"
+          >
             <svg className="w-6 h-7 text-ink shrink-0" viewBox="0 0 28 34" fill="currentColor" aria-hidden="true">
               <path d="M14 2L16.5 7.5L14 10L11.5 7.5L14 2Z" />
               <path d="M12.5 11H15.5L17.5 29H10.5L12.5 11Z" />
@@ -82,9 +119,9 @@ export function Header() {
               <rect x="8.5" y="30" width="11" height="2" rx="0.5" />
             </svg>
             <span className="font-crest text-base sm:text-lg leading-[1.05] tracking-[0.18em] uppercase text-ink font-semibold text-left">
-              ITALIAN<br />COLONY
+              MARTIN<br />CORTIS
             </span>
-          </a>
+          </Link>
         </div>
 
         {/* Right Utility Icons: Search, Account, Bag with Rust Badge */}
@@ -111,18 +148,24 @@ export function Header() {
             </svg>
           </button>
 
-          <button
+          <Link
             id="open-account-btn"
-            type="button"
+            to={accountLinkTo}
+            state={accountLinkState}
             aria-label="Customer account"
-            onClick={openAccountModal}
-            className="p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
+            className="relative p-2 rounded text-ink hover:text-rust transition-colors cursor-pointer"
           >
             <svg className="w-[19px] h-[19px]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
               <circle cx="12" cy="8" r="3.5" />
               <path strokeLinecap="round" d="M5 19.5c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" />
             </svg>
-          </button>
+            {user && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rust"
+              />
+            )}
+          </Link>
 
           <button
             id="open-bag-btn"
@@ -155,15 +198,15 @@ export function Header() {
             ref={searchInputRef}
             id="header-search-input"
             type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={headerSearchQuery}
+            onChange={(e) => setHeaderSearchQuery(e.target.value)}
             placeholder="Search available cargos, olive ripstop, lightweight trousers, waist size..."
             className="flex-1 px-3.5 py-2 rounded bg-newsprint border border-ruleLine text-sm text-ink placeholder:text-inkMuted focus:outline-none focus:border-ink"
           />
           <button
             id="clear-search-btn"
             type="button"
-            onClick={() => setSearchQuery("")}
+            onClick={() => setHeaderSearchQuery("")}
             className="px-3 py-2 text-xs uppercase tracking-wider text-inkMuted hover:text-ink cursor-pointer"
           >
             Clear
@@ -176,33 +219,46 @@ export function Header() {
         id="mobile-menu"
         className={`${isMobileMenuOpen ? "" : "hidden "}lg:hidden border-t border-ruleLine bg-newsprint px-4 py-3 space-y-1`}
       >
-        <button
-          type="button"
-          data-nav-cat="Engineered Cargos"
-          onClick={() => navigateToCategory("Engineered Cargos")}
-          className="mobile-nav-btn block w-full text-left py-2.5 text-sm border-b border-ruleLine/60"
+        <NavLink
+          to="/men"
+          onClick={closeMobileMenu}
+          className={({ isActive }) =>
+            `mobile-nav-btn block w-full text-left py-2.5 text-sm border-b border-ruleLine/60${
+              isActive ? " text-rust" : ""
+            }`
+          }
         >
           Mens
-        </button>
-        <button
-          type="button"
-          data-nav-cat="Lightweight Cargos"
-          onClick={() => navigateToCategory("Lightweight Cargos")}
-          className="mobile-nav-btn block w-full text-left py-2.5 text-sm border-b border-ruleLine/60"
+        </NavLink>
+        <NavLink
+          to="/women"
+          onClick={closeMobileMenu}
+          className={({ isActive }) =>
+            `mobile-nav-btn block w-full text-left py-2.5 text-sm border-b border-ruleLine/60${
+              isActive ? " text-rust" : ""
+            }`
+          }
         >
           Women
-        </button>
-        <button
-          type="button"
-          data-nav-cat="Trousers"
-          onClick={() => navigateToCategory("Trousers")}
-          className="mobile-nav-btn block w-full text-left py-2.5 text-sm border-b border-ruleLine/60"
+        </NavLink>
+        <NavLink
+          to="/accessories"
+          onClick={closeMobileMenu}
+          className={({ isActive }) =>
+            `mobile-nav-btn block w-full text-left py-2.5 text-sm border-b border-ruleLine/60${
+              isActive ? " text-rust" : ""
+            }`
+          }
         >
           Accessories
-        </button>
-        <a href="#our-story" className="mobile-nav-btn block py-2.5 text-sm">
+        </NavLink>
+        <Link
+          to="/#our-story"
+          onClick={handleOurStoryClick}
+          className="mobile-nav-btn block py-2.5 text-sm"
+        >
           Our story
-        </a>
+        </Link>
       </div>
     </header>
   );

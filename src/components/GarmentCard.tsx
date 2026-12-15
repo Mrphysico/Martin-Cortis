@@ -3,7 +3,7 @@ import { useStore } from "../context/StoreContext";
 import { formatINR, getDefaultSize, getStockBadgeStyle } from "../lib/format";
 
 const CARD_FALLBACK_IMAGE =
-  "https://placehold.co/600x800/EAE3D2/1C1A17?text=ITALIAN+COLONY";
+  "https://placehold.co/600x800/EAE3D2/1C1A17?text=MARTIN+CORTIS";
 
 interface GarmentCardProps {
   item: Garment;
