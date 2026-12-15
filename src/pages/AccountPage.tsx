@@ -48,24 +48,37 @@ export function AccountPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full py-3 rounded bg-rust hover:bg-rustHover text-newsprint text-xs uppercase tracking-wider font-medium transition-colors cursor-pointer"
-          >
-            Log out
-          </button>
-        </div>
-
-        <div className="text-center">
+        <div className="grid grid-cols-2 gap-3">
           <Link
-            to="/"
-            className="text-xs text-inkMuted hover:text-ink underline underline-offset-4"
+            to="/account/orders"
+            className="py-2.5 px-3 rounded border border-ruleLine hover:border-ink text-center text-xs font-medium text-ink"
           >
-            Back to collection
+            My Orders
+          </Link>
+          <Link
+            to="/account/profile"
+            className="py-2.5 px-3 rounded border border-ruleLine hover:border-ink text-center text-xs font-medium text-ink"
+          >
+            My Profile
           </Link>
         </div>
+
+        {user.role === "admin" && (
+          <Link
+            to="/admin"
+            className="block w-full py-2.5 px-3 rounded border border-ink text-center text-xs font-medium text-ink hover:bg-ink hover:text-newsprint transition-colors"
+          >
+            Open Admin Panel
+          </Link>
+        )}
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full py-3 rounded bg-rust hover:bg-rustHover text-newsprint text-xs uppercase tracking-wider font-medium transition-colors cursor-pointer"
+        >
+          Log out
+        </button>
       </div>
     </section>
   );

@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
 import { formatINR } from "../lib/format";
 
 export function BagDrawer() {
+  const { user } = useAuth();
   const { settings } = useSettings();
+  const navigate = useNavigate();
   const {
     bag,
     isBagOpen,
@@ -12,12 +15,20 @@ export function BagDrawer() {
     closeBagDrawer,
     decrementBagItem,
     incrementBagItem,
-    removeBagItem,
-    clearBag
+    removeBagItem
   } = useStore();
-  const [bagConfirmed, setBagConfirmed] = useState(false);
 
   const threshold = settings.freeShippingThreshold;
+
+  const handleCheckout = () => {
+    if (bag.length === 0) return;
+    closeBagDrawer();
+    if (!user) {
+      navigate("/login", { state: { from: { pathname: "/checkout" } } });
+      return;
+    }
+    navigate("/checkout");
+  };
 
   return (
     <div
@@ -129,19 +140,6 @@ export function BagDrawer() {
           )}
         </div>
 
-        {/* Order Confirmation Banner */}
-        <div
-          id="bag-confirmed-box"
-          className={`${
-            bagConfirmed && bag.length === 0 ? "" : "hidden "
-          }m-6 p-4 rounded bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-1.5`}
-        >
-          <p className="font-serif text-xl font-medium">Dispatch Reserved</p>
-          <p className="text-xs leading-relaxed">
-            Thank you! Your order has been logged in our dispatch ledger and will ship within 24 hours.
-          </p>
-        </div>
-
         {/* Footer */}
         <div className="p-6 border-t border-ruleLine bg-newsprintWarm space-y-4">
           <div className="flex items-center justify-between">
@@ -154,11 +152,7 @@ export function BagDrawer() {
             id="bag-checkout-btn"
             type="button"
             disabled={bag.length === 0}
-            onClick={() => {
-              if (bag.length === 0) return;
-              clearBag();
-              setBagConfirmed(true);
-            }}
+            onClick={handleCheckout}
             className="w-full py-3.5 rounded bg-rust hover:bg-rustHover text-newsprint text-xs uppercase tracking-[0.15em] font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Proceed to Dispatch

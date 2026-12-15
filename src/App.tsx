@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ProductsProvider } from "./context/ProductsContext";
 import { SettingsProvider } from "./context/SettingsContext";
@@ -11,6 +11,12 @@ import { CategoryPage } from "./pages/CategoryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { SignupPage } from "./pages/SignupPage";
 import { AccountPage } from "./pages/AccountPage";
+import { CheckoutPage } from "./pages/CheckoutPage";
+import { OrderSuccessPage } from "./pages/OrderSuccessPage";
+import { MyOrdersPage } from "./pages/MyOrdersPage";
+import { CustomerOrderDetailPage } from "./pages/CustomerOrderDetailPage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { TrackOrderPage } from "./pages/TrackOrderPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
 export function App() {
@@ -29,15 +35,19 @@ export function App() {
                   <Route path="/accessories" element={<CategoryPage />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/signup" element={<SignupPage />} />
+                  <Route path="/track" element={<TrackOrderPage />} />
 
                   <Route element={<RequireAuth />}>
+                    <Route path="/checkout" element={<CheckoutPage />} />
+                    <Route path="/order-success/:orderId" element={<OrderSuccessPage />} />
                     <Route path="/account" element={<AccountPage />} />
-                    <Route path="/account/orders" element={<AccountPage />} />
-                    <Route path="/account/profile" element={<AccountPage />} />
-                    <Route path="/checkout" element={<Navigate to="/" replace />} />
+                    <Route path="/account/orders" element={<MyOrdersPage />} />
+                    <Route
+                      path="/account/orders/:orderId"
+                      element={<CustomerOrderDetailPage />}
+                    />
+                    <Route path="/account/profile" element={<ProfilePage />} />
                   </Route>
-
-                  <Route path="/track" element={<Navigate to="/login" replace />} />
 
                   <Route element={<RequireAdmin />}>
                     <Route path="/admin/*" element={<AccountPage />} />
