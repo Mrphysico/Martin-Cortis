@@ -136,10 +136,6 @@ export function Hero() {
               Tailored with<br />precision.
             </h1>
 
-            <p className="hero-text-halo text-[14px] sm:text-[15px] text-white/90 leading-[1.65] max-w-[340px] sm:max-w-[370px] mb-7">
-              Built for rides, treks, flights and long workdays. One cargo that keeps up with you.
-            </p>
-
             <div>
               <Link
                 to="/men"
