@@ -6,7 +6,7 @@ import { OurStory } from "../components/OurStory";
 
 export function HomePage() {
   useEffect(() => {
-    document.title = "MARTIN CORTIS — Engineered Cargos & Utility Trousers";
+    document.title = "MARTIN CORTIS — Tailored with precision";
   }, []);
 
   return (

@@ -133,7 +133,7 @@ export function Hero() {
             </p>
 
             <h1 className="hero-text-halo font-crest text-[clamp(40px,11vw,48px)] sm:text-[clamp(44px,4.5vw,64px)] leading-[1.05] font-medium text-white tracking-[-0.015em] mb-4">
-              Wherever you go,<br />go bold.
+              Tailored with<br />precision.
             </h1>
 
             <p className="hero-text-halo text-[14px] sm:text-[15px] text-white/90 leading-[1.65] max-w-[340px] sm:max-w-[370px] mb-7">
@@ -145,7 +145,7 @@ export function Hero() {
                 to="/men"
                 className="inline-flex w-full sm:w-auto items-center justify-center px-[26px] py-[14px] sm:py-[13px] rounded-[2px] bg-[#B84A1A] hover:bg-[#9A3B12] text-white text-[13px] font-medium tracking-[0.02em] shadow-[0_6px_20px_rgba(0,0,0,0.25)] transition-colors"
               >
-                Shop Engineered Cargos
+                Shop Now
               </Link>
             </div>
           </div>
