@@ -88,7 +88,7 @@ export function BagDrawer() {
             <div className="py-16 text-center space-y-2">
               <p className="font-serif text-2xl text-inkMuted">Your bag is empty</p>
               <p className="text-xs text-inkMuted">
-                Select a waist size on any in-stock cargo or trouser to add it.
+                Select a size on any in-stock product to add it.
               </p>
             </div>
           ) : (
@@ -101,7 +101,7 @@ export function BagDrawer() {
                 />
                 <div className="flex-1 min-w-0">
                   <h4 className="font-serif text-lg text-ink truncate">{entry.title}</h4>
-                  <p className="text-xs text-inkMuted">Waist: {entry.size}"</p>
+                  <p className="text-xs text-inkMuted">Size: {entry.size}</p>
                   <div className="mt-2 flex items-center gap-3">
                     <div className="inline-flex items-center border border-ruleLine rounded text-xs bg-newsprint">
                       <button

@@ -6,12 +6,13 @@ import type {
   OrderStatus,
   Product,
   ProductCategory,
+  ProductSize,
   StockStatus,
-  WaistSize
 } from "../types";
+import { ALL_PRODUCT_SIZES } from "../data/garments";
 
 export type CategoryFilter = "All" | ProductCategory;
-export type WaistFilter = "All" | WaistSize;
+export type WaistFilter = "All" | ProductSize;
 export type SortOption = "featured" | "price-asc" | "price-desc";
 
 export function formatINR(num: number): string {
@@ -42,10 +43,10 @@ export function formatDateIN(iso: string): string {
   }).format(date);
 }
 
-export function getDefaultSize(item: Product): WaistSize {
-  const pref: WaistSize[] = ["32", "30", "34", "28", "36"];
+export function getDefaultSize(item: Product): ProductSize {
+  const pref: ProductSize[] = ["32", "30", "34", "28", "36", ...ALL_PRODUCT_SIZES.slice(5), "M", "S", "L", "XL"];
   const avail = getProductSizesAvailability(item);
-  return pref.find((sz) => avail[sz]) || "32";
+  return pref.find((sz) => item.sizes.includes(sz) && avail[sz]) || item.sizes[0] || "32";
 }
 
 export function getStockBadgeStyle(status: StockStatus): string {
@@ -60,7 +61,10 @@ export function getStockBadgeStyle(status: StockStatus): string {
 
 export function getCategoryLabel(category: string): string {
   const map: Record<string, string> = {
-    "Engineered Cargos": "Mens",
+    men: "Men",
+    women: "Women",
+    accessories: "Accessories",
+    "Engineered Cargos": "Men",
     "Lightweight Cargos": "Women",
     Trousers: "Accessories"
   };
@@ -130,7 +134,7 @@ export function filterAndSortProducts({
     const status = getProductStatus(item, lowStockThreshold);
     if (inStockOnly && status === "sold_out") return false;
     if (category !== "All" && item.category !== category) return false;
-    if (waist !== "All" && (item.stock[waist] || 0) <= 0) return false;
+    if (waist !== "All" && (!item.sizes.includes(waist) || (item.stock[waist] || 0) <= 0)) return false;
     if (activeQueries.length > 0) {
       const hay =
         `${item.title} ${item.color} ${item.specs} ${item.category}`.toLowerCase();

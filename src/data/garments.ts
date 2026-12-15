@@ -1,11 +1,7 @@
-export type WaistSize = "28" | "30" | "32" | "34" | "36";
-
-export type GarmentCategory =
-  | "Engineered Cargos"
-  | "Lightweight Cargos"
-  | "Trousers";
-
 export type CategorySlug = "men" | "women" | "accessories";
+export type GarmentCategory = CategorySlug;
+export type WaistSize = "28" | "30" | "32" | "34" | "36";
+import type { ProductSize } from "../types";
 
 export type StockStatus = "in_stock" | "low_stock" | "sold_out";
 
@@ -35,17 +31,17 @@ export interface CategoryMeta {
 }
 
 export const CATEGORY_SLUG_MAP: Record<CategorySlug, GarmentCategory> = {
-  men: "Engineered Cargos",
-  women: "Lightweight Cargos",
-  accessories: "Trousers"
+  men: "men",
+  women: "women",
+  accessories: "accessories"
 };
 
 export const CATEGORY_META: Record<CategorySlug, CategoryMeta> = {
   men: {
     slug: "men",
-    category: "Engineered Cargos",
+    category: "men",
     path: "/men",
-    label: "Mens",
+    label: "Men",
     eyebrow: "MENS",
     title: "Mens Engineered Cargos",
     subtitle: "8-pocket stretch ripstop built for rides and treks",
@@ -53,7 +49,7 @@ export const CATEGORY_META: Record<CategorySlug, CategoryMeta> = {
   },
   women: {
     slug: "women",
-    category: "Lightweight Cargos",
+    category: "women",
     path: "/women",
     label: "Women",
     eyebrow: "WOMEN",
@@ -63,7 +59,7 @@ export const CATEGORY_META: Record<CategorySlug, CategoryMeta> = {
   },
   accessories: {
     slug: "accessories",
-    category: "Trousers",
+    category: "accessories",
     path: "/accessories",
     label: "Accessories",
     eyebrow: "ACCESSORIES",
@@ -83,7 +79,7 @@ export const GARMENTS: Garment[] = [
   {
     id: "alpine-olive-engineered",
     title: "Alpine Olive Engineered Cargo",
-    category: "Engineered Cargos",
+    category: "men",
     color: "Olive Drab",
     price: 2899,
     specs: "8-Pocket Stretch Ripstop • 280 GSM",
@@ -96,7 +92,7 @@ export const GARMENTS: Garment[] = [
   {
     id: "basalt-charcoal-engineered",
     title: "Basalt Charcoal Engineered Cargo",
-    category: "Engineered Cargos",
+    category: "men",
     color: "Charcoal Slate",
     price: 2899,
     specs: "8-Pocket Stretch Ripstop • 280 GSM",
@@ -109,7 +105,7 @@ export const GARMENTS: Garment[] = [
   {
     id: "sandstone-lightweight-cargo",
     title: "Sandstone Lightweight Trail Cargo",
-    category: "Lightweight Cargos",
+    category: "women",
     color: "Khaki Sand",
     price: 2599,
     specs: "6-Pocket Air-Weave Cotton • 210 GSM",
@@ -122,7 +118,7 @@ export const GARMENTS: Garment[] = [
   {
     id: "espresso-utility-trouser",
     title: "Roast Espresso Tapered Trouser",
-    category: "Trousers",
+    category: "accessories",
     color: "Espresso Brown",
     price: 2499,
     specs: "Brushed Cavalry Twill • 260 GSM",
@@ -135,7 +131,7 @@ export const GARMENTS: Garment[] = [
   {
     id: "ladakh-khaki-engineered",
     title: "Ladakh Khaki Expedition Cargo",
-    category: "Engineered Cargos",
+    category: "men",
     color: "Field Khaki",
     price: 3199,
     specs: "Reinforced Cordura-Blend • 300 GSM",
@@ -148,7 +144,7 @@ export const GARMENTS: Garment[] = [
   {
     id: "midnight-navy-lightweight",
     title: "Dolomite Navy Lightweight Cargo",
-    category: "Lightweight Cargos",
+    category: "women",
     color: "Midnight Navy",
     price: 2699,
     specs: "6-Pocket Enzyme Twill • 215 GSM",
@@ -161,7 +157,7 @@ export const GARMENTS: Garment[] = [
   {
     id: "limestone-everyday-trouser",
     title: "Limestone Commuter Chino Trouser",
-    category: "Trousers",
+    category: "accessories",
     color: "Warm Stone",
     price: 2399,
     specs: "4-Way Stretch Cotton • 245 GSM",
@@ -174,7 +170,7 @@ export const GARMENTS: Garment[] = [
   {
     id: "obsidian-moto-cargo",
     title: "Obsidian Black Moto Cargo",
-    category: "Engineered Cargos",
+    category: "men",
     color: "Washed Black",
     price: 3299,
     specs: "8-Pocket Heavy Ripstop • 295 GSM",
@@ -187,3 +183,4 @@ export const GARMENTS: Garment[] = [
 ];
 
 export const ALL_WAIST_SIZES: WaistSize[] = ["28", "30", "32", "34", "36"];
+export const ALL_PRODUCT_SIZES: ProductSize[] = ["28", "30", "32", "34", "36", "38", "40", "42", "44"];

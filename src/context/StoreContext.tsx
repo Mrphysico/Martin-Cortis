@@ -10,7 +10,7 @@ import {
 import { GARMENTS } from "../data/garments";
 import { getProductStatus, STORAGE_KEYS } from "../lib/db";
 import { getDefaultSize } from "../lib/format";
-import type { Product, WaistSize } from "../types";
+import type { Product, ProductSize } from "../types";
 import { useProducts } from "./ProductsContext";
 import { useSettings } from "./SettingsContext";
 
@@ -18,7 +18,7 @@ export interface BagItem {
   id: string;
   title: string;
   price: number;
-  size: WaistSize;
+  size: ProductSize;
   qty: number;
   image: string;
 }
@@ -29,8 +29,8 @@ interface StoreContextValue {
   setHeaderSearchQuery: (query: string) => void;
 
   // Per-card chosen waist sizes
-  cardChosenSize: Record<string, WaistSize>;
-  setCardSize: (id: string, size: WaistSize) => void;
+  cardChosenSize: Record<string, ProductSize>;
+  setCardSize: (id: string, size: ProductSize) => void;
 
   // Header UI state
   isSearchOpen: boolean;
@@ -42,8 +42,8 @@ interface StoreContextValue {
   // Product modal state
   activeModalItem: Product | null;
   isProductModalOpen: boolean;
-  modalChosenSize: WaistSize;
-  setModalChosenSize: (size: WaistSize) => void;
+  modalChosenSize: ProductSize;
+  setModalChosenSize: (size: ProductSize) => void;
   modalQty: number;
   decModalQty: () => void;
   incModalQty: () => void;
@@ -57,7 +57,7 @@ interface StoreContextValue {
   subtotal: number;
   openBagDrawer: () => void;
   closeBagDrawer: () => void;
-  addToBag: (item: Product, size: WaistSize, qty: number) => void;
+  addToBag: (item: Product, size: ProductSize, qty: number) => void;
   decrementBagItem: (index: number) => void;
   incrementBagItem: (index: number) => void;
   removeBagItem: (index: number) => void;
@@ -105,14 +105,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
 
   const [headerSearchQuery, setHeaderSearchQuery] = useState<string>("");
-  const [cardChosenSize, setCardChosenSize] = useState<Record<string, WaistSize>>({});
+  const [cardChosenSize, setCardChosenSize] = useState<Record<string, ProductSize>>({});
 
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
   const [activeModalId, setActiveModalId] = useState<string | null>(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState<boolean>(false);
-  const [modalChosenSize, setModalChosenSize] = useState<WaistSize>("32");
+  const [modalChosenSize, setModalChosenSize] = useState<ProductSize>("32");
   const [modalQty, setModalQty] = useState<number>(1);
 
   const [bag, setBag] = useState<BagItem[]>(() => readInitialBag());
@@ -142,7 +142,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
-  const setCardSize = useCallback((id: string, size: WaistSize) => {
+  const setCardSize = useCallback((id: string, size: ProductSize) => {
     setCardChosenSize((prev) => ({ ...prev, [id]: size }));
   }, []);
 
@@ -199,7 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addToBag = useCallback(
-    (item: Product, size: WaistSize, qty: number) => {
+    (item: Product, size: ProductSize, qty: number) => {
       if (getProductStatus(item, settings.lowStockThreshold) === "sold_out") return;
       setBag((prev) => {
         const idx = prev.findIndex((entry) => entry.id === item.id && entry.size === size);

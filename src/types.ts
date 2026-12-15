@@ -1,9 +1,6 @@
-export type WaistSize = "28" | "30" | "32" | "34" | "36";
-
-export type ProductCategory =
-  | "Engineered Cargos"
-  | "Lightweight Cargos"
-  | "Trousers";
+export type WaistSize = "28" | "30" | "32" | "34" | "36" | "38" | "40" | "42" | "44";
+export type ProductSize = WaistSize | "S" | "M" | "L" | "XL";
+export type ProductCategory = "men" | "women" | "accessories";
 
 export type StockStatus = "in_stock" | "low_stock" | "sold_out";
 
@@ -53,7 +50,8 @@ export interface Product {
   description: string;
   image: string;
   gallery?: string[];
-  stock: Record<WaistSize, number>;
+  sizes: ProductSize[];
+  stock: Record<ProductSize, number>;
   featured: boolean;
   published: boolean;
   createdAt: string;

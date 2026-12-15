@@ -1,4 +1,3 @@
-import { ALL_WAIST_SIZES } from "../data/garments";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
 import {
@@ -85,9 +84,9 @@ export function GarmentCard({ item, previewOnly = false }: GarmentCardProps) {
       </div>
 
       {/* Waist Size Selector & Instant Add Button */}
-      <div className="px-4 pb-4 pt-2.5 border-t border-ruleLine/70 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1" aria-label="Select waist size">
-          {ALL_WAIST_SIZES.map((sz) => {
+      <div className="px-4 pb-4 pt-2.5 border-t border-ruleLine/70 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex max-w-full items-center gap-1 overflow-x-auto" aria-label="Select product size">
+        {item.sizes.map((sz) => {
             const avail = sizesAvail[sz];
             const isSelected = activeSz === sz && avail;
             if (!avail) {

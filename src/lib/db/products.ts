@@ -2,17 +2,18 @@ import type {
   AdminActor,
   OrderItem,
   Product,
-  StockStatus,
-  WaistSize
+  ProductSize,
+  StockStatus
 } from "../../types";
+import { ALL_PRODUCT_SIZES } from "../../data/garments";
 import { recordActivitySync } from "./activity";
 import { ensureSeeded } from "./seed";
 import { readStorage, simulateLatency, STORAGE_KEYS, writeStorageStrict } from "./storage";
 
-export const WAIST_SIZES: WaistSize[] = ["28", "30", "32", "34", "36"];
+export const PRODUCT_SIZES: ProductSize[] = [...ALL_PRODUCT_SIZES, "S", "M", "L", "XL"];
 
 export function getTotalStock(product: Product): number {
-  return WAIST_SIZES.reduce((sum, sz) => sum + (product.stock[sz] || 0), 0);
+  return product.sizes.reduce((sum, size) => sum + (product.stock[size] || 0), 0);
 }
 
 export function getProductStatus(
@@ -38,14 +39,10 @@ export function getProductStockLabel(
 
 export function getProductSizesAvailability(
   product: Product
-): Record<WaistSize, boolean> {
-  return {
-    "28": (product.stock["28"] || 0) > 0,
-    "30": (product.stock["30"] || 0) > 0,
-    "32": (product.stock["32"] || 0) > 0,
-    "34": (product.stock["34"] || 0) > 0,
-    "36": (product.stock["36"] || 0) > 0
-  };
+): Record<ProductSize, boolean> {
+  return Object.fromEntries(
+    PRODUCT_SIZES.map((size) => [size, product.sizes.includes(size) && (product.stock[size] || 0) > 0])
+  ) as Record<ProductSize, boolean>;
 }
 
 export function slugifyTitle(title: string): string {
@@ -57,8 +54,68 @@ export function slugifyTitle(title: string): string {
 }
 
 export function readProductsSync(): Product[] {
-  const raw = readStorage<Product[]>(STORAGE_KEYS.PRODUCTS, []);
-  return Array.isArray(raw) ? raw : [];
+  const raw = readStorage<unknown[]>(STORAGE_KEYS.PRODUCTS, []);
+  if (!Array.isArray(raw)) return [];
+  let migrated = false;
+  const products = raw.map((entry) => {
+    if (!entry || typeof entry !== "object") return null;
+    const source = entry as Partial<Product> & { category?: string; stock?: Record<string, number> };
+    const categoryMap: Record<string, Product["category"]> = {
+      "Engineered Cargos": "men",
+      "Lightweight Cargos": "women",
+      Trousers: "accessories",
+      men: "men",
+      women: "women",
+      accessories: "accessories"
+    };
+    const category = categoryMap[source.category || ""] || "men";
+    const storedStock: Record<string, number> =
+      source.stock && typeof source.stock === "object" ? source.stock : {};
+    const stock = Object.fromEntries(
+      PRODUCT_SIZES.map((size) => [
+        size,
+        Number.isInteger(storedStock[size]) && storedStock[size] >= 0
+          ? storedStock[size]
+          : 0
+      ])
+    ) as Record<ProductSize, number>;
+    const validSizes = new Set<ProductSize>(PRODUCT_SIZES);
+    const selectedSizes = Array.isArray(source.sizes)
+      ? source.sizes.filter((size): size is ProductSize => validSizes.has(size as ProductSize))
+      : PRODUCT_SIZES.filter((size) => stock[size] > 0);
+    const sizes = selectedSizes.length
+      ? Array.from(new Set(selectedSizes))
+      : ALL_PRODUCT_SIZES.slice(0, 5);
+    const product: Product = {
+      ...source,
+      id: source.id || `product-${Date.now()}`,
+      slug: source.slug || slugifyTitle(source.title || "product"),
+      title: source.title || "Untitled product",
+      category,
+      color: source.color || "",
+      price: Number.isFinite(source.price) ? source.price as number : 0,
+      specs: source.specs || "",
+      description: source.description || "",
+      image: source.image || "",
+      gallery: Array.isArray(source.gallery) ? source.gallery.filter((image): image is string => typeof image === "string") : [],
+      sizes,
+      stock,
+      featured: Boolean(source.featured),
+      published: source.published !== false,
+      createdAt: source.createdAt || new Date().toISOString(),
+      updatedAt: source.updatedAt || new Date().toISOString()
+    };
+    if (
+      category !== source.category ||
+      !Array.isArray(source.sizes) ||
+      source.sizes.length !== sizes.length ||
+      JSON.stringify(source.stock) !== JSON.stringify(stock) ||
+      !Array.isArray(source.gallery)
+    ) migrated = true;
+    return product;
+  }).filter((product): product is Product => product !== null);
+  if (migrated) writeStorageStrict(STORAGE_KEYS.PRODUCTS, products);
+  return products;
 }
 
 export async function listProducts(): Promise<Product[]> {
@@ -90,7 +147,8 @@ export interface ProductInput {
   description: string;
   image: string;
   gallery?: string[];
-  stock: Record<WaistSize, number>;
+  sizes: ProductSize[];
+  stock: Record<ProductSize, number>;
   featured: boolean;
   published: boolean;
 }
@@ -130,7 +188,8 @@ function validateProductInput(
     throw new Error("Primary product image is required.");
   }
 
-  for (const sz of WAIST_SIZES) {
+  if (input.sizes.length === 0) throw new Error("Select at least one product size.");
+  for (const sz of PRODUCT_SIZES) {
     const qty = input.stock[sz];
     if (!Number.isInteger(qty) || qty < 0) {
       throw new Error(`Stock for waist ${sz}" must be a whole number >= 0.`);
@@ -170,6 +229,7 @@ export async function createProduct(
     description: input.description.trim(),
     image: input.image.trim(),
     gallery: input.gallery?.map((u) => u.trim()).filter(Boolean),
+    sizes: Array.from(new Set(input.sizes)),
     stock: { ...input.stock },
     featured: input.featured,
     published: input.published,
@@ -214,6 +274,7 @@ export async function updateProduct(
     description: patch.description ?? current.description,
     image: patch.image ?? current.image,
     gallery: patch.gallery !== undefined ? patch.gallery : current.gallery,
+    sizes: patch.sizes ?? current.sizes,
     stock: patch.stock ?? current.stock,
     featured: patch.featured ?? current.featured,
     published: patch.published ?? current.published
@@ -236,6 +297,7 @@ export async function updateProduct(
     description: merged.description.trim(),
     image: merged.image.trim(),
     gallery: merged.gallery?.map((u) => u.trim()).filter(Boolean),
+    sizes: Array.from(new Set(merged.sizes)),
     stock: { ...merged.stock },
     updatedAt: new Date().toISOString()
   };
@@ -352,7 +414,7 @@ export async function bulkDeleteProducts(
 }
 
 export async function updateStockBulk(
-  updates: { productId: string; stock: Record<WaistSize, number> }[],
+  updates: { productId: string; stock: Record<ProductSize, number> }[],
   actor: AdminActor
 ): Promise<Product[]> {
   await ensureSeeded();
@@ -368,12 +430,10 @@ export async function updateStockBulk(
     return {
       ...p,
       stock: {
-        "28": Math.max(0, Math.round(nextStock["28"])),
-        "30": Math.max(0, Math.round(nextStock["30"])),
-        "32": Math.max(0, Math.round(nextStock["32"])),
-        "34": Math.max(0, Math.round(nextStock["34"])),
-        "36": Math.max(0, Math.round(nextStock["36"]))
-      },
+        ...Object.fromEntries(
+          PRODUCT_SIZES.map((size) => [size, Math.max(0, Math.round(nextStock[size] || 0))])
+        )
+      } as Record<ProductSize, number>,
       updatedAt: now
     };
   });
@@ -396,13 +456,16 @@ export function validateStockForItemsSync(items: OrderItem[]): void {
     if (!product || !product.published) {
       throw new Error(`"${item.title}" is no longer available.`);
     }
-    const sz = item.size as WaistSize;
+    const sz = item.size as ProductSize;
+    if (!product.sizes.includes(sz)) {
+      throw new Error(`"${product.title}" is not available in size ${sz}.`);
+    }
     const available = product.stock[sz] ?? 0;
     if (available < item.qty) {
       throw new Error(
         available === 0
-          ? `"${product.title}" (Waist ${sz}") is sold out.`
-          : `Only ${available} left for "${product.title}" (Waist ${sz}").`
+          ? `"${product.title}" (size ${sz}) is sold out.`
+          : `Only ${available} left for "${product.title}" (size ${sz}).`
       );
     }
   }
@@ -416,7 +479,7 @@ export function deductStockForItemsSync(items: OrderItem[]): void {
     if (matching.length === 0) return product;
     const nextStock = { ...product.stock };
     for (const item of matching) {
-      const sz = item.size as WaistSize;
+      const sz = item.size as ProductSize;
       nextStock[sz] = Math.max(0, (nextStock[sz] || 0) - item.qty);
     }
     return { ...product, stock: nextStock, updatedAt: now };
@@ -432,7 +495,7 @@ export function restoreStockForItemsSync(items: OrderItem[]): void {
     if (matching.length === 0) return product;
     const nextStock = { ...product.stock };
     for (const item of matching) {
-      const sz = item.size as WaistSize;
+      const sz = item.size as ProductSize;
       nextStock[sz] = (nextStock[sz] || 0) + item.qty;
     }
     return { ...product, stock: nextStock, updatedAt: now };

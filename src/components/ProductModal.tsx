@@ -1,4 +1,4 @@
-import { ALL_WAIST_SIZES } from "../data/garments";
+import { useEffect, useState } from "react";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
 import {
@@ -16,6 +16,7 @@ const MODAL_FALLBACK_IMAGE =
   "https://placehold.co/800x1066/EAE3D2/1C1A17?text=MARTIN+CORTIS";
 
 export function ProductModal() {
+  const [selectedImage, setSelectedImage] = useState("");
   const { settings } = useSettings();
   const {
     activeModalItem,
@@ -39,6 +40,12 @@ export function ProductModal() {
     ? getProductSizesAvailability(activeModalItem)
     : null;
   const soldOut = status === "sold_out";
+  const images = activeModalItem
+    ? [activeModalItem.image, ...(activeModalItem.gallery || [])].filter(Boolean)
+    : [];
+  useEffect(() => {
+    setSelectedImage(activeModalItem?.image || "");
+  }, [activeModalItem?.id, activeModalItem?.image]);
 
   return (
     <div
@@ -71,7 +78,7 @@ export function ProductModal() {
           <div className="md:col-span-6 bg-newsprintWarm aspect-[3/4] md:aspect-auto border-b md:border-b-0 md:border-r border-ruleLine">
             <img
               id="modal-img"
-              src={activeModalItem?.image}
+              src={selectedImage || activeModalItem?.image}
               alt={activeModalItem?.title || ""}
               onError={(e) => {
                 if (e.currentTarget.src !== MODAL_FALLBACK_IMAGE) {
@@ -80,6 +87,7 @@ export function ProductModal() {
               }}
               className="w-full h-full object-cover"
             />
+            {images.length > 1 && <div className="flex gap-2 overflow-x-auto border-t border-ruleLine bg-newsprint p-2">{images.map((image, index) => <button key={`${image}-${index}`} type="button" onClick={() => setSelectedImage(image)} className={`h-16 w-12 shrink-0 overflow-hidden rounded border ${selectedImage === image ? "border-ink" : "border-ruleLine"}`} aria-label={`View product image ${index + 1}`}><img src={image} alt="" className="h-full w-full object-cover" /></button>)}</div>}
           </div>
 
           {/* Right Details */}
@@ -128,13 +136,13 @@ export function ProductModal() {
               {/* Waist Size Selector */}
               <div className="pt-1">
                 <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="font-medium text-ink">Select Waist Size (Inches)</span>
-                  <span className="text-inkMuted">32" Inseam (Alterable)</span>
+                  <span className="font-medium text-ink">Select Size</span>
+                  <span className="text-inkMuted">{activeModalItem?.category === "accessories" ? "Choose your fit" : "Waist in inches"}</span>
                 </div>
                 <div id="modal-size-grid" className="grid grid-cols-5 gap-2">
                   {activeModalItem &&
                     sizesAvail &&
-                    ALL_WAIST_SIZES.map((sz) => {
+                    activeModalItem.sizes.map((sz) => {
                       const avail = sizesAvail[sz];
                       const isSel = modalChosenSize === sz && avail;
                       if (!avail) {
@@ -145,7 +153,7 @@ export function ProductModal() {
                             disabled
                             className="py-2 rounded border border-ruleLine text-xs text-inkMuted/45 line-through cursor-not-allowed"
                           >
-                            {sz}"
+                            {sz}
                           </button>
                         );
                       }
@@ -161,7 +169,7 @@ export function ProductModal() {
                               : "bg-newsprint border-ruleLine text-ink hover:border-ink"
                           }`}
                         >
-                          {sz}"
+                          {sz}
                         </button>
                       );
                     })}

@@ -3,8 +3,10 @@ import { Link, useLocation } from "react-router-dom";
 import {
   CATEGORY_LINKS,
   CATEGORY_META,
+  ALL_PRODUCT_SIZES,
   type CategorySlug
 } from "../data/garments";
+import type { ProductSize } from "../types";
 import { useProducts } from "../context/ProductsContext";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
@@ -69,10 +71,10 @@ export function CategoryPage() {
     return <NotFoundPage />;
   }
 
-  const waistLabel = selectedWaist === "All" ? "" : ` • Waist ${selectedWaist}"`;
+  const sizeLabel = selectedWaist === "All" ? "" : ` • Size ${selectedWaist}`;
   const summaryText = `Showing ${filteredProducts.length} ${
     filteredProducts.length === 1 ? "garment" : "garments"
-  } in ${meta.label}${waistLabel}${inStockOnly ? " (In Stock Only)" : " (All Stock)"}`;
+  } in ${meta.label}${sizeLabel}${inStockOnly ? " (In Stock Only)" : " (All Stock)"}`;
 
   const resetCategoryFilters = () => {
     setSelectedWaist("All");
@@ -130,7 +132,7 @@ export function CategoryPage() {
         </div>
       </div>
 
-      {/* Category Navigation Links, Waist Filter & Sort Controls */}
+      {/* Category Navigation Links, Size Filter & Sort Controls */}
       <div className="py-5 border-b border-ruleLine flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div id="category-tabs" className="flex flex-wrap items-center gap-2">
           <Link
@@ -157,11 +159,11 @@ export function CategoryPage() {
           })}
         </div>
 
-        {/* Waist Size Filter + Search + Sort */}
+        {/* Size Filter + Search + Sort */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <label htmlFor="waist-filter" className="text-xs text-inkMuted">
-              Waist:
+              Size:
             </label>
             <select
               id="waist-filter"
@@ -170,11 +172,8 @@ export function CategoryPage() {
               className="px-2.5 py-2 rounded bg-newsprint border border-ruleLine text-xs text-ink focus:outline-none focus:border-ink cursor-pointer"
             >
               <option value="All">All Sizes</option>
-              <option value="28">28"</option>
-              <option value="30">30"</option>
-              <option value="32">32"</option>
-              <option value="34">34"</option>
-              <option value="36">36"</option>
+              {ALL_PRODUCT_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+              {(["S", "M", "L", "XL"] as ProductSize[]).map((size) => <option key={size} value={size}>{size}</option>)}
             </select>
           </div>
 

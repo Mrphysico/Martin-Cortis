@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams } from "react-rou
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../context/SettingsContext";
 import { GarmentCard } from "../components/GarmentCard";
+import { ALL_PRODUCT_SIZES } from "../data/garments";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { DataTable, type DataColumn } from "./components/DataTable";
@@ -11,7 +12,7 @@ import { StatCard } from "./components/StatCard";
 import { Tabs } from "./components/Tabs";
 import { ToastProvider, useToast } from "./components/Toast";
 import {
-  WAIST_SIZES,
+  PRODUCT_SIZES,
   bulkDeleteProducts,
   bulkUpdateProducts,
   bulkUpdateOrderStatus,
@@ -45,7 +46,7 @@ import {
   getStorageUsageInfo
 } from "../lib/db";
 import { formatDateTimeIN, formatINR, getCategoryLabel, ORDER_STATUS_LABELS } from "../lib/format";
-import type { ActivityLog, AdminActor, Coupon, Order, OrderStatus, Product, ProductCategory, Settings, User, WaistSize } from "../types";
+import type { ActivityLog, AdminActor, Coupon, Order, OrderStatus, Product, ProductCategory, ProductSize, Settings, User } from "../types";
 
 interface AdminData {
   products: Product[];
@@ -220,13 +221,42 @@ function ProductList() {
     { key: "actions", header: "Actions", render: (p) => <div className="flex min-w-36 gap-2"><button className="underline" onClick={() => navigate(`/admin/products/${p.id}`)}>Edit</button><button className="underline" onClick={async () => { if (!user) return; try { const copy = await duplicateProduct(p.id, actorFrom(user)); await refresh(); navigate(`/admin/products/${copy.id}`); } catch (e) { showToast(e instanceof Error ? e.message : "Duplicate failed.", "error"); } }}>Copy</button><button className="text-rose-700 underline" onClick={() => setConfirm(p)}>Delete</button></div> }
   ];
   return <><PageTitle title="Products" subtitle={`${products.length} products in your catalog.`} action={<Link className={primary} to="/admin/products/new">Add product</Link>} />
-    <div className="mb-4 flex flex-wrap gap-2"><select className={`${input} w-auto`} value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option><option>Engineered Cargos</option><option>Lightweight Cargos</option><option>Trousers</option></select><select className={`${input} w-auto`} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All stock</option><option value="in_stock">In stock</option><option value="low_stock">Low stock</option><option value="sold_out">Sold out</option></select><select className={`${input} w-auto`} value={published} onChange={(e) => setPublished(e.target.value)}><option value="">Published & unpublished</option><option value="true">Published</option><option value="false">Unpublished</option></select></div>
+    <div className="mb-4 flex flex-wrap gap-2"><select className={`${input} w-auto`} value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option><option value="men">Men</option><option value="women">Women</option><option value="accessories">Accessories</option></select><select className={`${input} w-auto`} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All stock</option><option value="in_stock">In stock</option><option value="low_stock">Low stock</option><option value="sold_out">Sold out</option></select><select className={`${input} w-auto`} value={published} onChange={(e) => setPublished(e.target.value)}><option value="">Published & unpublished</option><option value="true">Published</option><option value="false">Unpublished</option></select></div>
     <DataTable rows={rows} columns={cols} getRowId={(p) => p.id} searchQuery={query} onSearchChange={setQuery} searchPlaceholder="Search title or color" selectable selectedIds={selected} onSelectionChange={setSelected} toolbarExtra={<><button className={secondary} disabled={!selected.length} onClick={async () => { if (!user) return; await bulkUpdateProducts(selected, { published: true }, actorFrom(user)); setSelected([]); await refresh(); showToast("Selected products published."); }}>Publish</button><button className={secondary} disabled={!selected.length} onClick={async () => { if (!user) return; await bulkUpdateProducts(selected, { published: false }, actorFrom(user)); setSelected([]); await refresh(); showToast("Selected products unpublished."); }}>Unpublish</button><button className={`${secondary} text-rose-700`} disabled={!selected.length} onClick={async () => { if (!user) return; await bulkDeleteProducts(selected, actorFrom(user)); setSelected([]); await refresh(); showToast("Selected products deleted."); }}>Delete</button></>} />
     <ConfirmDialog open={Boolean(confirm)} title="Delete product?" description={confirm && orders.some((o) => o.items.some((i) => i.productId === confirm.id)) ? "Past orders keep their saved product details, but this item appears in order history." : "This product will be removed from the catalog."} confirmLabel="Delete product" danger onCancel={() => setConfirm(null)} onConfirm={() => void performDelete()} />
   </>;
 }
 
-const emptyStock = (): Record<WaistSize, number> => ({ "28": 0, "30": 0, "32": 0, "34": 0, "36": 0 });
+const ALPHA_SIZES: ProductSize[] = ["S", "M", "L", "XL"];
+const emptyStock = (): Record<ProductSize, number> =>
+  Object.fromEntries([...ALL_PRODUCT_SIZES, ...ALPHA_SIZES].map((size) => [size, 0])) as Record<ProductSize, number>;
+
+function compressProductImage(file: File): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, 900 / image.width, 1200 / image.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        reject(new Error("Your browser could not process this image."));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.8));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error(`Could not read "${file.name}".`));
+    };
+    image.src = objectUrl;
+  });
+}
+
 function ProductForm() {
   const { id = "" } = useParams();
   const { products, refresh } = useAdminData();
@@ -234,28 +264,44 @@ function ProductForm() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const existing = products.find((p) => p.id === id);
-  const [form, setForm] = useState({ title: "", slug: "", category: "Engineered Cargos" as ProductCategory, color: "", price: "", compareAtPrice: "", specs: "", description: "", image: "", gallery: "", stock: emptyStock(), featured: false, published: true });
+  const [form, setForm] = useState({ title: "", slug: "", category: "men" as ProductCategory, color: "", price: "", compareAtPrice: "", specs: "", description: "", sizes: [...ALL_PRODUCT_SIZES] as ProductSize[], stock: emptyStock(), featured: false, published: true });
+  const [images, setImages] = useState<string[]>([]);
+  const [alphaSizing, setAlphaSizing] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { if (existing) setForm({ title: existing.title, slug: existing.slug, category: existing.category, color: existing.color, price: String(existing.price), compareAtPrice: existing.compareAtPrice ? String(existing.compareAtPrice) : "", specs: existing.specs, description: existing.description, image: existing.image, gallery: existing.gallery?.join("\n") || "", stock: { ...existing.stock }, featured: existing.featured, published: existing.published }); }, [existing]);
+  useEffect(() => { if (existing) { const useAlpha = existing.category === "accessories" && existing.sizes.length > 0 && existing.sizes.every((size) => ALPHA_SIZES.includes(size)); setAlphaSizing(useAlpha); setImages([existing.image, ...(existing.gallery || [])].filter(Boolean).slice(0, 5)); setForm({ title: existing.title, slug: existing.slug, category: existing.category, color: existing.color, price: String(existing.price), compareAtPrice: existing.compareAtPrice ? String(existing.compareAtPrice) : "", specs: existing.specs, description: existing.description, sizes: [...existing.sizes], stock: { ...emptyStock(), ...existing.stock }, featured: existing.featured, published: existing.published }); } }, [existing]);
   const set = (key: string, value: string | boolean) => setForm((f) => ({ ...f, [key]: value }));
-  const handleImage = (file?: File) => {
-    if (!file) return;
-    const image = new Image();
-    image.onload = () => {
-      const scale = Math.min(1, 900 / image.width);
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
-      canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
-      set("image", canvas.toDataURL("image/jpeg", 0.8));
-    };
-    image.onerror = () => setError("Could not read the selected image.");
-    image.src = URL.createObjectURL(file);
+  const handleImages = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setError("");
+    const selectedFiles = Array.from(files);
+    if (images.length + selectedFiles.length > 5) {
+      setError("You can upload a maximum of 5 product images.");
+      return;
+    }
+    const invalidType = selectedFiles.find((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type));
+    if (invalidType) {
+      setError(`"${invalidType.name}" is not supported. Choose a JPG, PNG, or WEBP image.`);
+      return;
+    }
+    const oversized = selectedFiles.find((file) => file.size > 5 * 1024 * 1024);
+    if (oversized) {
+      setError(`"${oversized.name}" is larger than 5 MB.`);
+      return;
+    }
+    try {
+      const compressed = await Promise.all(selectedFiles.map(compressProductImage));
+      setImages((current) => [...current, ...compressed].slice(0, 5));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not process the selected images.");
+    }
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setError("");
     if (!user) return;
     try {
-      const payload = { ...form, price: Number(form.price), compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, gallery: form.gallery.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 4) };
+      if (images.length === 0) throw new Error("Upload at least one product image.");
+      if (form.sizes.length === 0) throw new Error("Select at least one product size.");
+      const payload = { ...form, price: Number(form.price), compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, image: images[0], gallery: images.slice(1) };
       if (existing) await updateProduct(id, payload, actorFrom(user));
       else await createProduct(payload, actorFrom(user));
       await refresh(); showToast(existing ? "Product updated." : "Product created."); navigate("/admin/products");
@@ -269,21 +315,21 @@ function ProductForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Product title" htmlFor="title"><input required id="title" className={input} value={form.title} onChange={(e) => { set("title", e.target.value); if (!existing) set("slug", e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")); }} /></FormField>
           <FormField label="Slug" htmlFor="slug"><input required id="slug" className={input} value={form.slug} onChange={(e) => set("slug", e.target.value)} /></FormField>
-          <FormField label="Category" htmlFor="category"><select id="category" className={input} value={form.category} onChange={(e) => set("category", e.target.value)}><option>Engineered Cargos</option><option>Lightweight Cargos</option><option>Trousers</option></select></FormField>
+          <FormField label="Category" htmlFor="category"><select id="category" className={input} value={form.category} onChange={(e) => { const category = e.target.value as ProductCategory; set("category", category); if (category !== "accessories" && alphaSizing) { setAlphaSizing(false); setForm((f) => ({ ...f, sizes: [...ALL_PRODUCT_SIZES] })); } }}><option value="men">Men</option><option value="women">Women</option><option value="accessories">Accessories</option></select></FormField>
           <FormField label="Color" htmlFor="color"><input id="color" className={input} value={form.color} onChange={(e) => set("color", e.target.value)} /></FormField>
           <FormField label="Price (₹)" htmlFor="price"><input required min="1" type="number" id="price" className={input} value={form.price} onChange={(e) => set("price", e.target.value)} /></FormField>
           <FormField label="Compare-at price (₹)" htmlFor="compare"><input min="0" type="number" id="compare" className={input} value={form.compareAtPrice} onChange={(e) => set("compareAtPrice", e.target.value)} /></FormField>
           <FormField label="Specifications" htmlFor="specs"><input id="specs" className={input} value={form.specs} onChange={(e) => set("specs", e.target.value)} /></FormField>
-          <FormField label="Product image URL" htmlFor="image"><input required id="image" className={input} value={form.image.startsWith("data:") ? "" : form.image} onChange={(e) => set("image", e.target.value)} placeholder="https://" /></FormField>
-          <FormField label="Or upload image" htmlFor="upload"><input id="upload" type="file" accept="image/*" className={`${input} file:mr-2 file:border-0 file:bg-transparent`} onChange={(e) => handleImage(e.target.files?.[0])} /></FormField>
-          <FormField label="Gallery URLs (up to 4, one per line)" htmlFor="gallery"><textarea id="gallery" rows={3} className={input} value={form.gallery} onChange={(e) => set("gallery", e.target.value)} /></FormField>
         </div>
+        <FormField label="Product images (up to 5)" htmlFor="product-images" hint="JPG, PNG, or WEBP · maximum 5 MB each. Images are resized and stored in this browser."><input id="product-images" type="file" accept="image/jpeg,image/png,image/webp" multiple className={`${input} file:mr-2 file:border-0 file:bg-transparent`} onChange={(e) => { void handleImages(e.currentTarget.files); e.currentTarget.value = ""; }} /></FormField>
+        {images.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{images.map((image, index) => <div key={`${image.slice(0, 48)}-${index}`} className="relative overflow-hidden rounded border border-ruleLine"><img src={image} alt={`Product image ${index + 1}`} className="aspect-[3/4] w-full object-cover" /><div className="flex items-center justify-between gap-1 p-2 text-[10px]"><button type="button" className="underline" onClick={() => setImages((current) => index === 0 ? current : [current[index], ...current.filter((_, i) => i !== index)])}>{index === 0 ? "Cover image" : "Make cover"}</button><div className="flex gap-2"><button type="button" aria-label={`Move image ${index + 1} earlier`} disabled={index === 0} className="disabled:opacity-40" onClick={() => setImages((current) => { const next = [...current]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })}>←</button><button type="button" aria-label={`Move image ${index + 1} later`} disabled={index === images.length - 1} className="disabled:opacity-40" onClick={() => setImages((current) => { const next = [...current]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; return next; })}>→</button><button type="button" aria-label={`Remove image ${index + 1}`} className="text-rose-700" onClick={() => setImages((current) => current.filter((_, i) => i !== index))}>×</button></div></div></div>)}</div>}
         <FormField label="Description" htmlFor="description"><textarea required id="description" rows={4} className={input} value={form.description} onChange={(e) => set("description", e.target.value)} /></FormField>
-        <div><p className="mb-2 text-xs font-medium">Stock by waist size · Total {WAIST_SIZES.reduce((sum, s) => sum + form.stock[s], 0)}</p><div className="grid grid-cols-5 gap-2">{WAIST_SIZES.map((size) => <label key={size} className="text-[10px] text-inkMuted">{size}"<input min={0} step={1} type="number" className={`${input} mt-1`} value={form.stock[size]} onChange={(e) => setForm((f) => ({ ...f, stock: { ...f.stock, [size]: Number(e.target.value) } }))} /></label>)}</div></div>
+        <fieldset><legend className="mb-2 text-xs font-medium">Sizes</legend>{form.category === "accessories" && <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={alphaSizing} onChange={(e) => { const enabled = e.target.checked; setAlphaSizing(enabled); setForm((f) => ({ ...f, sizes: [...(enabled ? ALPHA_SIZES : ALL_PRODUCT_SIZES)] })); }} />Use standard sizes (S, M, L, XL)</label>}<div className="mb-2 flex gap-3 text-xs"><button type="button" className="underline" onClick={() => setForm((f) => ({ ...f, sizes: [...(alphaSizing ? ALPHA_SIZES : ALL_PRODUCT_SIZES)] }))}>Select all</button><button type="button" className="underline" onClick={() => setForm((f) => ({ ...f, sizes: [] }))}>Clear</button></div><div className="flex flex-wrap gap-2">{(alphaSizing ? ALPHA_SIZES : ALL_PRODUCT_SIZES).map((size) => { const checked = form.sizes.includes(size); return <label key={size} className={`flex min-h-10 min-w-12 cursor-pointer items-center justify-center rounded border px-3 text-xs ${checked ? "border-ink bg-ink text-newsprint" : "border-ruleLine bg-newsprint text-ink hover:border-ink"}`}><input className="sr-only" type="checkbox" checked={checked} onChange={() => setForm((f) => ({ ...f, sizes: checked ? f.sizes.filter((item) => item !== size) : [...f.sizes, size] }))} />{size}</label>; })}</div></fieldset>
+        <div><p className="mb-2 text-xs font-medium">Stock by selected size · Total {form.sizes.reduce((sum, size) => sum + form.stock[size], 0)}</p><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{form.sizes.map((size) => <label key={size} className="text-[10px] text-inkMuted">{size}<input min={0} step={1} type="number" className={`${input} mt-1`} value={form.stock[size]} onChange={(e) => setForm((f) => ({ ...f, stock: { ...f.stock, [size]: Number(e.target.value) } }))} /></label>)}</div></div>
         <div className="flex flex-wrap gap-5 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={form.featured} onChange={(e) => set("featured", e.target.checked)} />Featured</label><label className="flex items-center gap-2"><input type="checkbox" checked={form.published} onChange={(e) => set("published", e.target.checked)} />Published</label></div>
         <button className={primary} type="submit">Save product</button>
       </div>
-      <aside className="space-y-3"><p className="text-xs uppercase tracking-wider text-inkMuted">Storefront preview</p>{getStorageUsageInfo().nearLimit && <p className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Browser storage is nearly full. Prefer an image URL or a smaller upload.</p>}<GarmentCard item={{ id: "product-preview", slug: form.slug, title: form.title || "Product title", category: form.category, color: form.color, price: Number(form.price) || 0, compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, specs: form.specs, description: form.description, image: form.image, stock: form.stock, featured: form.featured, published: form.published, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }} previewOnly /></aside>
+      <aside className="space-y-3"><p className="text-xs uppercase tracking-wider text-inkMuted">Storefront preview</p>{getStorageUsageInfo().nearLimit && <p className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Browser storage is nearly full. Remove unused images or upload smaller files.</p>}<GarmentCard item={{ id: "product-preview", slug: form.slug, title: form.title || "Product title", category: form.category, color: form.color, price: Number(form.price) || 0, compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, specs: form.specs, description: form.description, image: images[0] || "", gallery: images.slice(1), sizes: form.sizes, stock: form.stock, featured: form.featured, published: form.published, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }} previewOnly /></aside>
     </form>
   </>;
 }
@@ -381,12 +427,12 @@ function Coupons() {
 
 function Inventory() {
   const { products, refresh } = useAdminData(); const { user } = useAuth(); const { showToast } = useToast();
-  const [drafts, setDrafts] = useState<Record<string, Record<WaistSize, number>>>({}); const [lowOnly, setLowOnly] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, Record<ProductSize, number>>>({}); const [lowOnly, setLowOnly] = useState(false);
   useEffect(() => setDrafts(Object.fromEntries(products.map((p) => [p.id, { ...p.stock }]))), [products]);
   const rows = products.filter((p) => !lowOnly || getTotalStock(p) <= 5);
-  const dirty = products.filter((p) => WAIST_SIZES.some((s) => drafts[p.id]?.[s] !== p.stock[s]));
+  const dirty = products.filter((p) => PRODUCT_SIZES.some((s) => drafts[p.id]?.[s] !== p.stock[s]));
   return <><PageTitle title="Inventory" subtitle="Manage quantities by size." action={<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />Low stock only</label>} />
-    <div className={`${card} overflow-x-auto`}><table className="w-full min-w-[720px] text-left text-xs"><thead className="bg-newsprintDeep"><tr>{["Product", ...WAIST_SIZES.map((s) => `${s}"`), "Total", "Quick actions"].map((h) => <th className="px-3 py-3" key={h}>{h}</th>)}</tr></thead><tbody className="divide-y divide-ruleLine">{rows.map((p) => <tr key={p.id}><td className="px-3 py-3 font-medium">{p.title}</td>{WAIST_SIZES.map((size) => { const qty = drafts[p.id]?.[size] ?? 0; return <td key={size} className="px-2 py-2"><input aria-label={`${p.title} size ${size} stock`} type="number" min="0" className={`${input} w-20 ${qty === 0 ? "border-rose-300 bg-rose-50" : qty <= 5 ? "border-amber-300 bg-amber-50" : ""}`} value={qty} onChange={(e) => setDrafts((d) => ({ ...d, [p.id]: { ...d[p.id], [size]: Number(e.target.value) } }))} /></td>; })}<td className="px-3">{WAIST_SIZES.reduce((sum, s) => sum + (drafts[p.id]?.[s] || 0), 0)}</td><td className="px-3"><div className="flex gap-2"><button className="underline" onClick={() => setDrafts((d) => ({ ...d, [p.id]: Object.fromEntries(WAIST_SIZES.map((s) => [s, (d[p.id]?.[s] || 0) + 10])) as Record<WaistSize, number> }))}>+10 each</button><button className="underline text-rose-700" onClick={() => setDrafts((d) => ({ ...d, [p.id]: emptyStock() }))}>Set 0</button></div></td></tr>)}</tbody></table></div>
+    <div className={`${card} overflow-x-auto`}><table className="w-full min-w-[1000px] text-left text-xs"><thead className="bg-newsprintDeep"><tr>{["Product", ...PRODUCT_SIZES.map((s) => `${s}${/^\d+$/.test(s) ? '"' : ""}`), "Total", "Quick actions"].map((h) => <th className="px-3 py-3" key={h}>{h}</th>)}</tr></thead><tbody className="divide-y divide-ruleLine">{rows.map((p) => <tr key={p.id}><td className="px-3 py-3 font-medium">{p.title}</td>{PRODUCT_SIZES.map((size) => { const qty = drafts[p.id]?.[size] ?? 0; return <td key={size} className="px-2 py-2"><input aria-label={`${p.title} size ${size} stock`} type="number" min="0" className={`${input} w-20 ${qty === 0 ? "border-rose-300 bg-rose-50" : qty <= 5 ? "border-amber-300 bg-amber-50" : ""}`} value={qty} onChange={(e) => setDrafts((d) => ({ ...d, [p.id]: { ...d[p.id], [size]: Number(e.target.value) } }))} /></td>; })}<td className="px-3">{getTotalStock({ ...p, stock: drafts[p.id] || p.stock })}</td><td className="px-3"><div className="flex gap-2"><button className="underline" onClick={() => setDrafts((d) => ({ ...d, [p.id]: Object.fromEntries(PRODUCT_SIZES.map((s) => [s, (d[p.id]?.[s] || 0) + 10])) as Record<ProductSize, number> }))}>+10 each</button><button className="underline text-rose-700" onClick={() => setDrafts((d) => ({ ...d, [p.id]: emptyStock() }))}>Set 0</button></div></td></tr>)}</tbody></table></div>
     {dirty.length > 0 && <div className="fixed bottom-0 left-0 right-0 z-20 flex items-center justify-between border-t border-ruleLine bg-newsprint p-4 shadow-lg lg:left-64"><p className="text-xs">{dirty.length} product(s) have unsaved changes</p><button className={primary} onClick={async () => { if (!user) return; try { await updateStockBulk(dirty.map((p) => ({ productId: p.id, stock: drafts[p.id] })), actorFrom(user)); await refresh(); showToast("Inventory saved."); } catch (e) { showToast(e instanceof Error ? e.message : "Could not save stock.", "error"); } }}>Save changes</button></div>}
   </>;
 }

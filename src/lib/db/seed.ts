@@ -1,4 +1,4 @@
-import { GARMENTS } from "../../data/garments";
+import { ALL_PRODUCT_SIZES, GARMENTS, type WaistSize as LegacyWaistSize } from "../../data/garments";
 import type {
   ActivityLog,
   Address,
@@ -7,7 +7,7 @@ import type {
   Product,
   Settings,
   User,
-  WaistSize
+  ProductSize
 } from "../../types";
 import { readStorage, sha256Hex, STORAGE_KEYS, writeStorage } from "./storage";
 
@@ -34,15 +34,15 @@ function futureDateIso(daysFromNow: number): string {
 function buildSeedProducts(): Product[] {
   const created = daysAgoIso(60);
   return GARMENTS.map((item, idx) => {
-    let stock: Record<WaistSize, number>;
+    let legacyStock: Record<LegacyWaistSize, number>;
     if (item.id === "espresso-utility-trouser") {
-      stock = { "28": 0, "30": 1, "32": 2, "34": 0, "36": 0 };
+      legacyStock = { "28": 0, "30": 1, "32": 2, "34": 0, "36": 0 };
     } else if (item.id === "midnight-navy-lightweight") {
-      stock = { "28": 1, "30": 0, "32": 1, "34": 0, "36": 0 };
+      legacyStock = { "28": 1, "30": 0, "32": 1, "34": 0, "36": 0 };
     } else if (item.status === "sold_out") {
-      stock = { "28": 0, "30": 0, "32": 0, "34": 0, "36": 0 };
+      legacyStock = { "28": 0, "30": 0, "32": 0, "34": 0, "36": 0 };
     } else {
-      stock = {
+      legacyStock = {
         "28": item.sizes["28"] ? 12 : 0,
         "30": item.sizes["30"] ? 12 : 0,
         "32": item.sizes["32"] ? 12 : 0,
@@ -50,6 +50,12 @@ function buildSeedProducts(): Product[] {
         "36": item.sizes["36"] ? 12 : 0
       };
     }
+    const stock = Object.fromEntries(
+      [...ALL_PRODUCT_SIZES, "S", "M", "L", "XL"].map((size) => [
+        size,
+        size in legacyStock ? legacyStock[size as LegacyWaistSize] : 0
+      ])
+    ) as Record<ProductSize, number>;
 
     return {
       id: item.id,
@@ -61,6 +67,7 @@ function buildSeedProducts(): Product[] {
       specs: item.specs,
       description: item.description,
       image: item.image,
+      sizes: ALL_PRODUCT_SIZES.filter((size) => size in item.sizes && item.sizes[size as LegacyWaistSize]),
       stock,
       featured: idx < 4 || item.id === "ladakh-khaki-engineered",
       published: true,
@@ -204,7 +211,7 @@ function buildSeedOrders(users: User[], products: Product[]): Order[] {
   const byId = new Map(users.map((u) => [u.id, u]));
   const pById = new Map(products.map((p) => [p.id, p]));
 
-  const mkItem = (productId: string, size: WaistSize, qty: number) => {
+  const mkItem = (productId: string, size: ProductSize, qty: number) => {
     const p = pById.get(productId)!;
     return {
       productId: p.id,
