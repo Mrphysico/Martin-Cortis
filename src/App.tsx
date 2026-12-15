@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ProductsProvider } from "./context/ProductsContext";
@@ -19,6 +20,8 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { TrackOrderPage } from "./pages/TrackOrderPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
+const AdminApp = lazy(() => import("./admin/AdminApp"));
+
 export function App() {
   return (
     <AuthProvider>
@@ -28,6 +31,16 @@ export function App() {
             <BrowserRouter>
               <ScrollToTop />
               <Routes>
+                <Route element={<RequireAdmin />}>
+                  <Route
+                    path="/admin/*"
+                    element={
+                      <Suspense fallback={<div className="min-h-screen bg-newsprintWarm p-8 text-center text-xs text-inkMuted">Loading administration…</div>}>
+                        <AdminApp />
+                      </Suspense>
+                    }
+                  />
+                </Route>
                 <Route element={<Layout />}>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/men" element={<CategoryPage />} />
@@ -47,10 +60,6 @@ export function App() {
                       element={<CustomerOrderDetailPage />}
                     />
                     <Route path="/account/profile" element={<ProfilePage />} />
-                  </Route>
-
-                  <Route element={<RequireAdmin />}>
-                    <Route path="/admin/*" element={<AccountPage />} />
                   </Route>
 
                   <Route path="*" element={<NotFoundPage />} />

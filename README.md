@@ -80,3 +80,9 @@ Deep links such as `/women`, `/men`, `/login`, and `/signup` require SPA fallbac
 
 - **Vercel:** Included in `vercel.json` (`"source": "/(.*)" -> "destination": "/index.html"`).
 - **Netlify:** Included in `public/_redirects` (`/* /index.html 200`).
+
+## Admin demo
+
+- **Admin login:** `admin@martincortis.com` / `Admin@123`
+- The admin panel is available at `/admin`. Demo accounts, products, stock, orders, coupons, and store settings are stored in this browser's `localStorage`; clearing browser storage or using another browser starts a separate demo.
+- Repository functions live in `src/lib/db/`. Replace those localStorage-backed functions with calls to an authenticated API to connect a real backend. Client-side authentication and role checks are for demonstration only and do not provide production security.
