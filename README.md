@@ -76,9 +76,10 @@ npm run lint      # Run ESLint across the workspace
 
 ## Deployment (SPA Fallback)
 
-Deep links such as `/women`, `/men`, `/login`, and `/signup` require SPA fallback rewrites to `/index.html` when deployed to static hosts:
+Deep links such as `/admin`, `/women`, `/men`, `/login`, and `/signup` require SPA fallback rewrites to `/index.html` when deployed to static hosts:
 
 - **Vercel:** Included in `vercel.json` (`"source": "/(.*)" -> "destination": "/index.html"`).
+- **Render:** Included in `render.yaml` as a catch-all rewrite. For an existing Render static site not managed by a Blueprint, add a dashboard rewrite rule with source `/*` and destination `/index.html`.
 - **Netlify:** Included in `public/_redirects` (`/* /index.html 200`).
 
 ## Admin demo
