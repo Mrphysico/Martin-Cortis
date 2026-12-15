@@ -1,4 +1,4 @@
-# MARTIN CORTIS — Engineered Cargos & Utility Trousers
+# MARTIN CORTIS — Men Women & Accessories
 
 Editorial storefront for **Martin Cortis**, built with **Vite**, **React 18**, **TypeScript**, and **Tailwind CSS v3.4**. Designed around a crisp newsprint-and-terracotta palette with multi-page category routing, catalog filtering, garment quick-view modals, member authentication, a slide-over shopping bag drawer, and a draggable before/after shirt comparison slider.
 
