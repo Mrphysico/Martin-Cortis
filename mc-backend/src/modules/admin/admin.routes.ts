@@ -24,10 +24,12 @@ import {
 } from "./admin.schemas";
 import {
   adminBulkDeleteProducts,
+  adminBulkDeleteOrders,
   adminBulkPublishProducts,
   adminBulkUpdateOrderStatus,
   adminCreateProduct,
   adminDeleteCoupon,
+  adminDeleteOrder,
   adminDeleteProduct,
   adminDeleteReview,
   adminDuplicateProduct,
@@ -115,8 +117,18 @@ adminRouter.post("/orders/bulk-status", async (req, res) => {
   res.json(await adminBulkUpdateOrderStatus(body.orderIds, body.status, actorFromReq(req)));
 });
 
+adminRouter.post("/orders/bulk-delete", async (req, res) => {
+  const body = parseSchema(BulkIdsSchema, req.body);
+  res.json(await adminBulkDeleteOrders(body.ids, actorFromReq(req)));
+});
+
 adminRouter.get("/orders/:id", async (req, res) => {
   res.json(await adminGetOrder(String(req.params.id)));
+});
+
+adminRouter.delete("/orders/:id", async (req, res) => {
+  await adminDeleteOrder(String(req.params.id), actorFromReq(req));
+  res.json({ ok: true });
 });
 
 adminRouter.patch("/orders/:id/status", async (req, res) => {

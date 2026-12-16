@@ -277,6 +277,7 @@ export async function updateOrderShippingDetails(
     courier?: string;
     trackingNumber?: string;
     expectedDelivery?: string;
+    shipping?: number;
   },
   _actor: AdminActor
 ): Promise<Order> {
@@ -291,6 +292,34 @@ export async function updateOrderShippingDetails(
   );
   notifyDbChange(STORAGE_KEYS.ORDERS);
   return updated;
+}
+
+export async function deleteOrderAdmin(
+  orderId: string,
+  _actor: AdminActor
+): Promise<void> {
+  void _actor;
+  await apiFetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+    method: "DELETE",
+    auth: true
+  });
+  notifyDbChange(STORAGE_KEYS.ORDERS);
+  notifyDbChange(STORAGE_KEYS.PRODUCTS);
+}
+
+export async function bulkDeleteOrdersAdmin(
+  orderIds: string[],
+  _actor: AdminActor
+): Promise<{ deletedCount: number }> {
+  void _actor;
+  const res = await apiFetch<{ deletedCount: number }>("/api/admin/orders/bulk-delete", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify({ ids: orderIds })
+  });
+  notifyDbChange(STORAGE_KEYS.ORDERS);
+  notifyDbChange(STORAGE_KEYS.PRODUCTS);
+  return res;
 }
 
 export async function updateOrderPaymentStatus(

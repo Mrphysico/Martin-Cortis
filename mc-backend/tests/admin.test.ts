@@ -140,4 +140,89 @@ describe("Admin Guards, Status Transitions, Profile & Audit Log", () => {
       .send({ status: "shipped" });
     expect(missingCourier.status).toBe(400);
   });
+
+  it("allows admin to update order shipping cost (recalculating total) and delete orders with stock restore", async () => {
+    const tempProdId = `ship-del-test-${suffix}`;
+    await prisma.product.create({
+      data: {
+        id: tempProdId,
+        slug: tempProdId,
+        title: `Shipping Test Cargo ${suffix}`,
+        category: "men",
+        color: "Olive",
+        price: 1000,
+        specs: "Test Ripstop",
+        description: "Test",
+        image: "https://example.com/test.jpg",
+        sizes: ["32"],
+        featured: false,
+        published: true,
+        stockEntries: { create: [{ size: "32", qty: 5 }] }
+      }
+    });
+
+    try {
+      const orderRes = await request(app)
+        .post("/api/orders")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({
+          items: [{ productId: tempProdId, size: "32", qty: 1 }],
+          paymentMethod: "COD",
+          address: {
+            fullName: "Guard Test User",
+            mobile: "9820112233",
+            line1: "10 Bandra West",
+            city: "Mumbai",
+            state: "Maharashtra",
+            pincode: "400050"
+          },
+          saveAddress: false
+        });
+      expect(orderRes.status).toBe(201);
+      const createdOrderId = orderRes.body.id;
+      const initialShipping = orderRes.body.shipping;
+      expect(orderRes.body.total).toBe(1000 + initialShipping);
+
+      const updateShipRes = await request(app)
+        .patch(`/api/admin/orders/${createdOrderId}/shipping`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ shipping: 250, courier: "Blue Dart" });
+      expect(updateShipRes.status).toBe(200);
+      expect(updateShipRes.body.shipping).toBe(250);
+      expect(updateShipRes.body.total).toBe(1250);
+      expect(updateShipRes.body.courier).toBe("Blue Dart");
+
+      const freeShipRes = await request(app)
+        .patch(`/api/admin/orders/${createdOrderId}/shipping`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ shipping: 0 });
+      expect(freeShipRes.status).toBe(200);
+      expect(freeShipRes.body.shipping).toBe(0);
+      expect(freeShipRes.body.total).toBe(1000);
+      expect(freeShipRes.body.courier).toBe("Blue Dart");
+
+      const stockBeforeDelete = await prisma.productStock.findUniqueOrThrow({
+        where: { productId_size: { productId: tempProdId, size: "32" } }
+      });
+      expect(stockBeforeDelete.qty).toBe(4);
+
+      const delRes = await request(app)
+        .delete(`/api/admin/orders/${createdOrderId}`)
+        .set("Authorization", `Bearer ${adminToken}`);
+      expect(delRes.status).toBe(200);
+      expect(delRes.body.ok).toBe(true);
+
+      const stockAfterDelete = await prisma.productStock.findUniqueOrThrow({
+        where: { productId_size: { productId: tempProdId, size: "32" } }
+      });
+      expect(stockAfterDelete.qty).toBe(5);
+
+      const fetchDeleted = await request(app)
+        .get(`/api/admin/orders/${createdOrderId}`)
+        .set("Authorization", `Bearer ${adminToken}`);
+      expect(fetchDeleted.status).toBe(404);
+    } finally {
+      await prisma.product.deleteMany({ where: { id: tempProdId } });
+    }
+  });
 });

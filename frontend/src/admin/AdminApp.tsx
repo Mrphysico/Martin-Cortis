@@ -15,11 +15,13 @@ import { Tabs } from "./components/Tabs";
 import { ToastProvider, useToast } from "./components/Toast";
 import {
   PRODUCT_SIZES,
+  bulkDeleteOrdersAdmin,
   bulkDeleteProducts,
   bulkUpdateProducts,
   bulkUpdateOrderStatus,
   createProduct,
   deleteCoupon,
+  deleteOrderAdmin,
   deleteProduct,
   deleteReviewAdmin,
   duplicateProduct,
@@ -360,44 +362,141 @@ function OrdersList() {
   const [toDate, setToDate] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkStatus, setBulkStatus] = useState<OrderStatus>("confirmed");
+  const [editingShippingId, setEditingShippingId] = useState<string | null>(null);
+  const [shippingDraft, setShippingDraft] = useState("");
+  const [savingShipping, setSavingShipping] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<Order | null>(null);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const { user } = useAuth(); const { showToast } = useToast(); const { refresh } = useAdminData();
   const rows = orders.filter((o) => (status === "all" || o.status === status) && (!customer || o.userId === customer) && (!payment || o.paymentStatus === payment) && (!fromDate || o.createdAt.slice(0, 10) >= fromDate) && (!toDate || o.createdAt.slice(0, 10) <= toDate) && `${o.id} ${o.customerName} ${o.customerEmail} ${o.customerMobile} ${o.trackingNumber || ""}`.toLowerCase().includes(query.toLowerCase()));
   const statusTabs = [{ value: "all" as const, label: "All", count: orders.length }, ...(Object.keys(ORDER_STATUS_LABELS) as OrderStatus[]).map((value) => ({ value, label: ORDER_STATUS_LABELS[value], count: orders.filter((o) => o.status === value).length }))];
+  const saveRowShipping = async (orderId: string, amountText: string) => {
+    if (!user) return;
+    const parsed = Number(amountText);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      showToast("Enter a valid non-negative shipping cost.", "error");
+      return;
+    }
+    setSavingShipping(true);
+    try {
+      await updateOrderShippingDetails(orderId, { shipping: Math.round(parsed) }, actorFrom(user));
+      setEditingShippingId(null);
+      await refresh();
+      showToast("Order shipping cost updated.");
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Could not update shipping cost.", "error");
+    } finally {
+      setSavingShipping(false);
+    }
+  };
+  const performDeleteOrder = async () => {
+    if (!confirmDelete || !user) return;
+    try {
+      await deleteOrderAdmin(confirmDelete.id, actorFrom(user));
+      setSelected((prev) => prev.filter((id) => id !== confirmDelete.id));
+      await refresh();
+      showToast("Order deleted.");
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Could not delete order.", "error");
+    }
+    setConfirmDelete(null);
+  };
+  const performBulkDeleteOrders = async () => {
+    if (!user || !selected.length) return;
+    try {
+      const res = await bulkDeleteOrdersAdmin(selected, actorFrom(user));
+      setSelected([]);
+      await refresh();
+      showToast(`${res.deletedCount} order(s) deleted.`);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Could not delete selected orders.", "error");
+    }
+    setConfirmBulkDelete(false);
+  };
   const columns: DataColumn<Order>[] = [
     { key: "id", header: "Order", sortValue: (o) => o.createdAt, render: (o) => <Link className="font-semibold underline" to={`/admin/orders/${encodeURIComponent(o.id)}`}>{o.id}</Link> },
     { key: "customer", header: "Customer", sortValue: (o) => o.customerName, render: (o) => <span>{o.customerName}<span className="block text-[10px] text-inkMuted">{o.customerEmail}</span></span> },
     { key: "items", header: "Items", render: (o) => o.items.reduce((sum, i) => sum + i.qty, 0) },
+    {
+      key: "shipping",
+      header: "Shipping",
+      sortValue: (o) => o.shipping,
+      render: (o) => editingShippingId === o.id
+        ? <div className="flex items-center gap-1.5"><input aria-label={`Shipping cost for ${o.id}`} type="number" min="0" step="1" className={`${input} w-20`} value={shippingDraft} onChange={(e) => setShippingDraft(e.target.value)} /><button type="button" disabled={savingShipping} className="underline text-[11px]" onClick={() => void saveRowShipping(o.id, shippingDraft)}>Save</button><button type="button" className="underline text-[11px] text-inkMuted" onClick={() => setEditingShippingId(null)}>Cancel</button></div>
+        : <span>{o.shipping === 0 ? "Free (₹0)" : formatINR(o.shipping)}</span>
+    },
     { key: "total", header: "Total", sortValue: (o) => o.total, render: (o) => formatINR(o.total) },
     { key: "payment", header: "Payment", render: (o) => `${o.paymentMethod} · ${o.paymentStatus}` },
     { key: "status", header: "Status", render: (o) => <StatusBadge status={o.status} /> },
-    { key: "date", header: "Date", sortValue: (o) => o.createdAt, render: (o) => formatDateTimeIN(o.createdAt) }
+    { key: "date", header: "Date", sortValue: (o) => o.createdAt, render: (o) => formatDateTimeIN(o.createdAt) },
+    {
+      key: "actions",
+      header: "Actions",
+      render: (o) => (
+        <div className="flex min-w-36 items-center gap-2.5">
+          <button type="button" className="underline" onClick={() => { setEditingShippingId(o.id); setShippingDraft(String(o.shipping)); }}>Edit shipping</button>
+          <button type="button" className="text-rose-700 underline" onClick={() => setConfirmDelete(o)}>Delete</button>
+        </div>
+      )
+    }
   ];
-  return <><PageTitle title="Orders" subtitle="Review customer orders and update fulfillment." action={<button className={secondary} onClick={() => { const lines = [["Order ID","Date","Customer","Email","Mobile","Status","Payment","Total"], ...rows.map((o) => [o.id,o.createdAt,o.customerName,o.customerEmail,o.customerMobile,o.status,o.paymentStatus,String(o.total)])]; const csv = lines.map((row) => row.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\r\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "martin-cortis-orders.csv"; a.click(); URL.revokeObjectURL(a.href); }}>Export CSV</button>} />
+  return <><PageTitle title="Orders" subtitle="Review customer orders, update shipping costs, and manage fulfillment." action={<button className={secondary} onClick={() => { const lines = [["Order ID","Date","Customer","Email","Mobile","Status","Payment","Shipping","Total"], ...rows.map((o) => [o.id,o.createdAt,o.customerName,o.customerEmail,o.customerMobile,o.status,o.paymentStatus,String(o.shipping),String(o.total)])]; const csv = lines.map((row) => row.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\r\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "martin-cortis-orders.csv"; a.click(); URL.revokeObjectURL(a.href); }}>Export CSV</button>} />
     <div className="mb-4 space-y-3"><Tabs items={statusTabs} value={status} onChange={setStatus} /><div className="flex flex-wrap gap-2"><select className={`${input} max-w-64`} value={customer} onChange={(e) => setCustomer(e.target.value)}><option value="">All customers</option>{users.filter((u) => u.role === "customer").map((u) => <option value={u.id} key={u.id}>{u.name} · {u.email}</option>)}</select><select className={`${input} w-auto`} value={payment} onChange={(e) => setPayment(e.target.value)}><option value="">All payment states</option>{["pending","paid","refunded"].map((p) => <option key={p}>{p}</option>)}</select><label className="flex items-center gap-2 text-xs">From<input aria-label="Orders from date" className={input} type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} /></label><label className="flex items-center gap-2 text-xs">To<input aria-label="Orders to date" className={input} type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} /></label></div></div>
-    <DataTable rows={rows} columns={columns} getRowId={(o) => o.id} searchQuery={query} onSearchChange={setQuery} searchPlaceholder="Search order, customer, tracking" selectable selectedIds={selected} onSelectionChange={setSelected} toolbarExtra={<><select className={`${input} w-auto`} value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}>{Object.entries(ORDER_STATUS_LABELS).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select><button className={secondary} disabled={!selected.length} onClick={async () => { if (!user) return; const result = await bulkUpdateOrderStatus(selected, bulkStatus, actorFrom(user)); setSelected([]); await refresh(); showToast(`${result.updatedCount} updated, ${result.skippedCount} skipped.`, result.skippedCount ? "info" : "success"); }}>Apply status</button></>} />
+    <DataTable rows={rows} columns={columns} getRowId={(o) => o.id} searchQuery={query} onSearchChange={setQuery} searchPlaceholder="Search order, customer, tracking" selectable selectedIds={selected} onSelectionChange={setSelected} toolbarExtra={<><select className={`${input} w-auto`} value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}>{Object.entries(ORDER_STATUS_LABELS).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select><button className={secondary} disabled={!selected.length} onClick={async () => { if (!user) return; const result = await bulkUpdateOrderStatus(selected, bulkStatus, actorFrom(user)); setSelected([]); await refresh(); showToast(`${result.updatedCount} updated, ${result.skippedCount} skipped.`, result.skippedCount ? "info" : "success"); }}>Apply status</button><button className={`${secondary} text-rose-700`} disabled={!selected.length} onClick={() => setConfirmBulkDelete(true)}>Delete</button></>} />
+    <ConfirmDialog open={Boolean(confirmDelete)} title="Delete order?" description={confirmDelete ? `Delete ${confirmDelete.id} permanently? Active orders will have stock restored.` : ""} confirmLabel="Delete order" danger onCancel={() => setConfirmDelete(null)} onConfirm={() => void performDeleteOrder()} />
+    <ConfirmDialog open={confirmBulkDelete} title="Delete selected orders?" description={`Permanently delete ${selected.length} selected order(s)? Active orders will have stock restored.`} confirmLabel="Delete orders" danger onCancel={() => setConfirmBulkDelete(false)} onConfirm={() => void performBulkDeleteOrders()} />
   </>;
 }
 
 function OrderDetail() {
   const { orderId = "" } = useParams();
+  const navigate = useNavigate();
   const { orders, users, refresh } = useAdminData(); const { user } = useAuth(); const { showToast } = useToast();
   const order = orders.find((o) => o.id.toUpperCase() === decodeURIComponent(orderId).toUpperCase());
   const [nextStatus, setNextStatus] = useState<OrderStatus | "">("");
-  const [note, setNote] = useState(""); const [courier, setCourier] = useState(""); const [tracking, setTracking] = useState(""); const [eta, setEta] = useState(""); const [adminNotes, setAdminNotes] = useState("");
-  useEffect(() => { if (order) { setCourier(order.courier || ""); setTracking(order.trackingNumber || ""); setEta(order.expectedDelivery || ""); setAdminNotes(order.adminNotes || ""); } }, [order]);
+  const [note, setNote] = useState(""); const [courier, setCourier] = useState(""); const [tracking, setTracking] = useState(""); const [eta, setEta] = useState(""); const [shippingCost, setShippingCost] = useState("0"); const [adminNotes, setAdminNotes] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => { if (order) { setCourier(order.courier || ""); setTracking(order.trackingNumber || ""); setEta(order.expectedDelivery || ""); setShippingCost(String(order.shipping)); setAdminNotes(order.adminNotes || ""); } }, [order]);
   if (!order) return <PageTitle title="Order not found" action={<Link className={secondary} to="/admin/orders">Back to orders</Link>} />;
   const customer = users.find((u) => u.id === order.userId);
-  const saveShipping = async () => { if (!user) return; try { await updateOrderShippingDetails(order.id, { courier, trackingNumber: tracking, expectedDelivery: eta }, actorFrom(user)); await refresh(); showToast("Shipping details saved."); } catch (e) { showToast(e instanceof Error ? e.message : "Could not update shipping.", "error"); } };
+  const saveShipping = async () => {
+    if (!user) return;
+    const parsedShipping = Number(shippingCost);
+    if (!Number.isFinite(parsedShipping) || parsedShipping < 0) {
+      showToast("Enter a valid non-negative shipping cost.", "error");
+      return;
+    }
+    try {
+      await updateOrderShippingDetails(order.id, { courier, trackingNumber: tracking, expectedDelivery: eta, shipping: Math.round(parsedShipping) }, actorFrom(user));
+      await refresh();
+      showToast("Shipping cost and details saved.");
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Could not update shipping.", "error");
+    }
+  };
   const saveStatus = async () => { if (!user || !nextStatus) return; try { await updateOrderStatus(order.id, nextStatus, { note, courier, trackingNumber: tracking, expectedDelivery: eta }, actorFrom(user)); setNextStatus(""); setNote(""); await refresh(); showToast("Order status updated."); } catch (e) { showToast(e instanceof Error ? e.message : "Could not update order.", "error"); } };
-  return <><style>{`@media print { body { background: white !important; } .admin-sidebar, .admin-mobile-header, .admin-topbar, .admin-banner, .admin-actions, .admin-toast { display: none !important; } .admin-main { padding-left: 0 !important; } .admin-content { max-width: none !important; padding: 0 !important; } }`}</style><PageTitle title={order.id} subtitle={`Placed ${formatDateTimeIN(order.createdAt)}`} action={<><Link className={secondary} to="/admin/orders">All orders</Link><button className={secondary} onClick={() => window.print()}>Print invoice</button></>} />
+  const handleDeleteOrder = async () => {
+    if (!user) return;
+    try {
+      await deleteOrderAdmin(order.id, actorFrom(user));
+      await refresh();
+      showToast("Order deleted.");
+      navigate("/admin/orders", { replace: true });
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Could not delete order.", "error");
+      setConfirmDelete(false);
+    }
+  };
+  return <><style>{`@media print { body { background: white !important; } .admin-sidebar, .admin-mobile-header, .admin-topbar, .admin-banner, .admin-actions, .admin-toast { display: none !important; } .admin-main { padding-left: 0 !important; } .admin-content { max-width: none !important; padding: 0 !important; } }`}</style><PageTitle title={order.id} subtitle={`Placed ${formatDateTimeIN(order.createdAt)}`} action={<><Link className={secondary} to="/admin/orders">All orders</Link><button className={secondary} onClick={() => window.print()}>Print invoice</button><button className={`${secondary} text-rose-700`} onClick={() => setConfirmDelete(true)}>Delete order</button></>} />
     <div className="grid gap-4 xl:grid-cols-[1fr_360px]"><div className="space-y-4">
       <section className={`${card} p-5`}><div className="mb-4 flex items-center justify-between"><h2 className="font-serif text-xl">Order details</h2><StatusBadge status={order.status} /></div><div className="divide-y divide-ruleLine">{order.items.map((item, i) => <div key={`${item.productId}-${i}`} className="flex items-center gap-3 py-3"><img src={item.image} alt="" className="h-16 w-12 rounded object-cover" /><div className="flex-1 text-xs"><p className="font-medium">{item.title}</p><p className="text-inkMuted">Waist {item.size} · Qty {item.qty}</p></div><p className="text-xs">{formatINR(item.price * item.qty)}</p></div>)}</div><div className="ml-auto max-w-xs space-y-2 border-t border-ruleLine pt-4 text-xs"><p className="flex justify-between"><span>Subtotal</span><span>{formatINR(order.subtotal)}</span></p><p className="flex justify-between"><span>Discount</span><span>−{formatINR(order.discount)}</span></p><p className="flex justify-between"><span>Shipping</span><span>{formatINR(order.shipping)}</span></p><p className="flex justify-between border-t border-ruleLine pt-2 font-semibold"><span>Total</span><span>{formatINR(order.total)}</span></p></div></section>
       <section className={`${card} p-5`}><h2 className="mb-4 font-serif text-xl">Customer & delivery</h2><p className="text-sm font-medium">{order.customerName}</p><p className="text-xs text-inkMuted">{order.customerEmail} · {order.customerMobile}</p>{customer && <Link className="mt-2 inline-block text-xs underline" to={`/admin/customers/${customer.id}`}>Open customer</Link>}<address className="mt-4 text-xs not-italic leading-5">{order.address.fullName}<br />{order.address.line1}{order.address.line2 && <><br />{order.address.line2}</>}<br />{order.address.city}, {order.address.state} {order.address.pincode}<br />{order.address.mobile}</address>      <p className="mt-4 text-xs">{order.paymentMethod} · {order.paymentStatus} · {order.paymentStatus === "pending" && <button className="underline disabled:opacity-40" disabled={order.paymentMethod === "COD" && order.status !== "delivered"} title={order.paymentMethod === "COD" && order.status !== "delivered" ? "COD payment can be marked paid after delivery." : undefined} onClick={async () => { if (user) { await updateOrderPaymentStatus(order.id, "paid", actorFrom(user)); await refresh(); showToast("Payment marked paid."); } }}>Mark paid</button>}{order.paymentStatus === "paid" && <button className="ml-2 underline" onClick={async () => { if (user) { await updateOrderPaymentStatus(order.id, "refunded", actorFrom(user)); await refresh(); showToast("Payment marked refunded."); } }}>Refund</button>}</p></section>
       <section className={`${card} p-5`}><h2 className="mb-3 font-serif text-xl">Timeline</h2>{order.timeline.map((step, i) => <div key={`${step.at}-${i}`} className="border-l-2 border-rust py-2 pl-4 text-xs"><p className="font-medium">{ORDER_STATUS_LABELS[step.status]} <span className="font-normal text-inkMuted">· {step.by}</span></p><p className="text-inkMuted">{formatDateTimeIN(step.at)}{step.note ? ` · ${step.note}` : ""}</p></div>)}</section>
     </div><aside className="space-y-4">
-      <section className={`${card} space-y-3 p-5`}><h2 className="font-serif text-xl">Fulfillment</h2><label className="block text-xs">Courier<select className={`${input} mt-1`} value={courier} onChange={(e) => setCourier(e.target.value)}><option value="">Select courier</option>{["Delhivery","Blue Dart","DTDC","India Post","Other"].map((x) => <option key={x}>{x}</option>)}</select></label><label className="block text-xs">Tracking number<input className={`${input} mt-1`} value={tracking} onChange={(e) => setTracking(e.target.value)} /></label><label className="block text-xs">Expected delivery<input type="date" className={`${input} mt-1`} value={eta} onChange={(e) => setEta(e.target.value)} /></label><button className={secondary} onClick={() => void saveShipping()}>Save shipping details</button><hr className="border-ruleLine" /><label className="block text-xs">Next status<select className={`${input} mt-1`} value={nextStatus} onChange={(e) => setNextStatus(e.target.value as OrderStatus)}><option value="">Select allowed status</option>{getAllowedNextStatuses(order.status).map((s) => <option key={s} value={s}>{ORDER_STATUS_LABELS[s]}</option>)}</select></label><textarea className={input} rows={2} placeholder="Timeline note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /><button className={`${primary} w-full`} disabled={!nextStatus} onClick={() => void saveStatus()}>Update status</button></section>
+      <section className={`${card} space-y-3 p-5`}><h2 className="font-serif text-xl">Fulfillment</h2><label className="block text-xs"><span className="flex items-center justify-between"><span>Shipping cost (₹)</span><button type="button" className="underline text-[11px] text-inkMuted hover:text-ink" onClick={() => setShippingCost("0")}>Set Free (₹0)</button></span><input min="0" step="1" type="number" className={`${input} mt-1`} value={shippingCost} onChange={(e) => setShippingCost(e.target.value)} /></label><label className="block text-xs">Courier<select className={`${input} mt-1`} value={courier} onChange={(e) => setCourier(e.target.value)}><option value="">Select courier</option>{["Delhivery","Blue Dart","DTDC","India Post","Other"].map((x) => <option key={x}>{x}</option>)}</select></label><label className="block text-xs">Tracking number<input className={`${input} mt-1`} value={tracking} onChange={(e) => setTracking(e.target.value)} /></label><label className="block text-xs">Expected delivery<input type="date" className={`${input} mt-1`} value={eta} onChange={(e) => setEta(e.target.value)} /></label><button className={secondary} onClick={() => void saveShipping()}>Save shipping &amp; cost</button><hr className="border-ruleLine" /><label className="block text-xs">Next status<select className={`${input} mt-1`} value={nextStatus} onChange={(e) => setNextStatus(e.target.value as OrderStatus)}><option value="">Select allowed status</option>{getAllowedNextStatuses(order.status).map((s) => <option key={s} value={s}>{ORDER_STATUS_LABELS[s]}</option>)}</select></label><textarea className={input} rows={2} placeholder="Timeline note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /><button className={`${primary} w-full`} disabled={!nextStatus} onClick={() => void saveStatus()}>Update status</button></section>
       <section className={`${card} space-y-3 p-5`}><h2 className="font-serif text-xl">Internal notes</h2><textarea rows={4} className={input} value={adminNotes} onChange={(e) => setAdminNotes(e.target.value)} /><button className={secondary} onClick={async () => { if (user) { await updateOrderAdminNotes(order.id, adminNotes, actorFrom(user)); await refresh(); showToast("Internal notes saved."); } }}>Save private notes</button><p className="text-[10px] text-inkMuted">Visible only in this admin panel.</p></section>
     </aside></div>
+    <ConfirmDialog open={confirmDelete} title="Delete order?" description={`Permanently delete ${order.id}? Active orders will have item stock restored.`} confirmLabel="Delete order" danger onCancel={() => setConfirmDelete(false)} onConfirm={() => void handleDeleteOrder()} />
   </>;
 }
 

@@ -27,7 +27,8 @@ export const AdminBulkOrderStatusSchema = z.object({
 export const AdminOrderShippingSchema = z.object({
   courier: z.string().trim().max(100).optional(),
   trackingNumber: z.string().trim().max(120).optional(),
-  expectedDelivery: z.string().trim().max(40).optional()
+  expectedDelivery: z.string().trim().max(40).optional(),
+  shipping: z.coerce.number().int().min(0).max(100_000).optional()
 });
 
 export const AdminOrderPaymentSchema = z.object({

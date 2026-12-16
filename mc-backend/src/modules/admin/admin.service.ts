@@ -552,6 +552,7 @@ export async function adminUpdateOrderShipping(
     courier?: string;
     trackingNumber?: string;
     expectedDelivery?: string;
+    shipping?: number;
   },
   actor: AuditActor
 ): Promise<OrderDto> {
@@ -560,12 +561,27 @@ export async function adminUpdateOrderShipping(
     const existing = await tx.order.findUnique({ where: { id: normalizedId } });
     if (!existing) throw new HttpError(404, "Order not found.");
 
+    const nextShipping =
+      shipping.shipping !== undefined
+        ? Math.max(0, Math.round(shipping.shipping))
+        : existing.shipping;
+    const nextTotal = Math.max(0, existing.subtotal - existing.discount + nextShipping);
+
     const updated = await tx.order.update({
       where: { id: normalizedId },
       data: {
-        courier: shipping.courier?.trim() || null,
-        trackingNumber: shipping.trackingNumber?.trim() || null,
-        expectedDelivery: shipping.expectedDelivery?.trim() || null
+        ...(shipping.courier !== undefined
+          ? { courier: shipping.courier.trim() || null }
+          : {}),
+        ...(shipping.trackingNumber !== undefined
+          ? { trackingNumber: shipping.trackingNumber.trim() || null }
+          : {}),
+        ...(shipping.expectedDelivery !== undefined
+          ? { expectedDelivery: shipping.expectedDelivery.trim() || null }
+          : {}),
+        ...(shipping.shipping !== undefined
+          ? { shipping: nextShipping, total: nextTotal }
+          : {})
       },
       include: {
         items: true,
@@ -573,19 +589,70 @@ export async function adminUpdateOrderShipping(
       }
     });
 
+    const details: string[] = [];
+    if (updated.trackingNumber) {
+      details.push(`${updated.courier || "Courier"} • ${updated.trackingNumber}`);
+    }
+    if (shipping.shipping !== undefined && existing.shipping !== nextShipping) {
+      details.push(`Shipping ₹${existing.shipping} → ₹${nextShipping}`);
+    }
+
     await recordAuditLog(
       tx,
       actor,
       "Updated order shipping details",
       "order",
       normalizedId,
-      updated.trackingNumber
-        ? `${updated.courier || "Courier"} • ${updated.trackingNumber}`
-        : undefined
+      details.length > 0 ? details.join(" · ") : undefined
     );
 
     return serializeOrder(updated, { includeAdminNotes: true });
   });
+}
+
+export async function adminDeleteOrder(orderId: string, actor: AuditActor): Promise<void> {
+  const normalizedId = orderId.trim().toUpperCase();
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.order.findUnique({
+      where: { id: normalizedId },
+      include: { items: true }
+    });
+    if (!existing) throw new HttpError(404, "Order not found.");
+
+    if (existing.status !== "cancelled" && existing.status !== "returned") {
+      await restoreStockInTx(tx, existing.items);
+    }
+
+    await tx.order.delete({ where: { id: normalizedId } });
+
+    await recordAuditLog(
+      tx,
+      actor,
+      "Deleted order",
+      "order",
+      normalizedId,
+      `${existing.customerName} • ₹${existing.total}`
+    );
+  });
+}
+
+export async function adminBulkDeleteOrders(
+  orderIds: string[],
+  actor: AuditActor
+): Promise<{ deletedCount: number }> {
+  let deletedCount = 0;
+  for (const id of orderIds) {
+    try {
+      await adminDeleteOrder(id, actor);
+      deletedCount++;
+    } catch (err) {
+      if (err instanceof HttpError && err.statusCode === 404) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  return { deletedCount };
 }
 
 export async function adminUpdateOrderPaymentStatus(
