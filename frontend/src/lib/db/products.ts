@@ -5,8 +5,16 @@ import type {
   StockStatus
 } from "../../types";
 import { ALL_PRODUCT_SIZES } from "../../data/garments";
-import { apiFetch } from "../api";
+import { apiFetch, resolveApiAssetUrl } from "../api";
 import { notifyDbChange, readStorage, STORAGE_KEYS } from "./storage";
+
+function normalizeProductAssets(product: Product): Product {
+  return {
+    ...product,
+    image: resolveApiAssetUrl(product.image),
+    gallery: (product.gallery || []).map(resolveApiAssetUrl)
+  };
+}
 
 export const PRODUCT_SIZES: ProductSize[] = [...ALL_PRODUCT_SIZES, "S", "M", "L", "XL"];
 
@@ -72,12 +80,12 @@ export async function listProducts(): Promise<Product[]> {
   } else {
     items = await apiFetch<Product[]>("/api/products");
   }
-  productsCache = items;
-  return items;
+  productsCache = items.map(normalizeProductAssets);
+  return productsCache;
 }
 
 export async function listPublishedProducts(): Promise<Product[]> {
-  const items = await apiFetch<Product[]>("/api/products");
+  const items = (await apiFetch<Product[]>("/api/products")).map(normalizeProductAssets);
   const session = readStorage<{ role?: string } | null>(STORAGE_KEYS.SESSION, null);
   if (session?.role !== "admin") {
     productsCache = items;
@@ -87,7 +95,8 @@ export async function listPublishedProducts(): Promise<Product[]> {
 
 export async function getProductById(id: string): Promise<Product | null> {
   try {
-    return await apiFetch<Product>(`/api/products/${encodeURIComponent(id)}`);
+    const product = await apiFetch<Product>(`/api/products/${encodeURIComponent(id)}`);
+    return normalizeProductAssets(product);
   } catch {
     return null;
   }
@@ -139,15 +148,17 @@ export async function createProduct(
 ): Promise<Product> {
   void _actor;
   const { image, gallery } = await resolveProductImages(input.image, input.gallery);
-  const created = await apiFetch<Product>("/api/admin/products", {
-    method: "POST",
-    auth: true,
-    body: JSON.stringify({
-      ...input,
-      image: image ?? input.image,
-      gallery: gallery ?? input.gallery ?? []
+  const created = normalizeProductAssets(
+    await apiFetch<Product>("/api/admin/products", {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify({
+        ...input,
+        image: image ?? input.image,
+        gallery: gallery ?? input.gallery ?? []
+      })
     })
-  });
+  );
   productsCache = [created, ...productsCache];
   notifyDbChange(STORAGE_KEYS.PRODUCTS);
   return created;
@@ -160,17 +171,19 @@ export async function updateProduct(
 ): Promise<Product> {
   void _actor;
   const { image, gallery } = await resolveProductImages(patch.image, patch.gallery);
-  const updated = await apiFetch<Product>(
-    `/api/admin/products/${encodeURIComponent(id)}`,
-    {
-      method: "PATCH",
-      auth: true,
-      body: JSON.stringify({
-        ...patch,
-        ...(image !== undefined ? { image } : {}),
-        ...(gallery !== undefined ? { gallery } : {})
-      })
-    }
+  const updated = normalizeProductAssets(
+    await apiFetch<Product>(
+      `/api/admin/products/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        auth: true,
+        body: JSON.stringify({
+          ...patch,
+          ...(image !== undefined ? { image } : {}),
+          ...(gallery !== undefined ? { gallery } : {})
+        })
+      }
+    )
   );
   productsCache = productsCache.map((p) => (p.id === id ? updated : p));
   notifyDbChange(STORAGE_KEYS.PRODUCTS);
@@ -182,12 +195,14 @@ export async function duplicateProduct(
   _actor: AdminActor
 ): Promise<Product> {
   void _actor;
-  const copy = await apiFetch<Product>(
-    `/api/admin/products/${encodeURIComponent(id)}/duplicate`,
-    {
-      method: "POST",
-      auth: true
-    }
+  const copy = normalizeProductAssets(
+    await apiFetch<Product>(
+      `/api/admin/products/${encodeURIComponent(id)}/duplicate`,
+      {
+        method: "POST",
+        auth: true
+      }
+    )
   );
   productsCache = [copy, ...productsCache];
   notifyDbChange(STORAGE_KEYS.PRODUCTS);
@@ -210,11 +225,13 @@ export async function bulkUpdateProducts(
   _actor: AdminActor
 ): Promise<Product[]> {
   void _actor;
-  const next = await apiFetch<Product[]>("/api/admin/products/bulk-publish", {
-    method: "POST",
-    auth: true,
-    body: JSON.stringify({ ids, published: Boolean(patch.published) })
-  });
+  const next = (
+    await apiFetch<Product[]>("/api/admin/products/bulk-publish", {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify({ ids, published: Boolean(patch.published) })
+    })
+  ).map(normalizeProductAssets);
   productsCache = next;
   notifyDbChange(STORAGE_KEYS.PRODUCTS);
   return next;
@@ -240,11 +257,13 @@ export async function updateStockBulk(
   _actor: AdminActor
 ): Promise<Product[]> {
   void _actor;
-  const next = await apiFetch<Product[]>("/api/admin/inventory", {
-    method: "PATCH",
-    auth: true,
-    body: JSON.stringify({ updates })
-  });
+  const next = (
+    await apiFetch<Product[]>("/api/admin/inventory", {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify({ updates })
+    })
+  ).map(normalizeProductAssets);
   productsCache = next;
   notifyDbChange(STORAGE_KEYS.PRODUCTS);
   return next;

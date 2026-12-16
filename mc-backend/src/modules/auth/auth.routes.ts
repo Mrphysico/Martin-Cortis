@@ -18,7 +18,7 @@ export const authRouter = Router();
 function setRefreshCookie(res: Response, token: string, expiresAt: Date, persistent = true) {
   res.cookie(REFRESH_COOKIE_NAME, token, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: env.COOKIE_SECURE ? "none" : "lax",
     secure: env.COOKIE_SECURE,
     path: "/api/auth",
     ...(persistent ? { expires: expiresAt } : {})
@@ -28,7 +28,7 @@ function setRefreshCookie(res: Response, token: string, expiresAt: Date, persist
 function clearRefreshCookie(res: Response) {
   res.clearCookie(REFRESH_COOKIE_NAME, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: env.COOKIE_SECURE ? "none" : "lax",
     secure: env.COOKIE_SECURE,
     path: "/api/auth"
   });

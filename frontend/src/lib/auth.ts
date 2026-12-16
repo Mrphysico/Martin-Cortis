@@ -1,4 +1,5 @@
 import {
+  API_BASE,
   apiFetch,
   refreshAuthSession,
   setAuthTokenAndSession
@@ -117,7 +118,7 @@ export async function signupRequest(payload: SignupPayload): Promise<AuthSession
 
 export function logoutRequest(): void {
   setAuthTokenAndSession(null, null);
-  void fetch("/api/auth/logout", {
+  void fetch(`${API_BASE}/api/auth/logout`, {
     method: "POST",
     credentials: "include"
   }).catch(() => undefined);

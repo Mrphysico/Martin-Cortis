@@ -1,7 +1,28 @@
 import type { AuthSession } from "../types";
 import { STORAGE_KEYS } from "./db/storage";
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") || "";
+function normalizeApiBase(raw: string | undefined): string {
+  const trimmed = (raw || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const scheme = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(trimmed) ? "http" : "https";
+  return `${scheme}://${trimmed}`;
+}
+
+export const API_BASE = normalizeApiBase(
+  import.meta.env.VITE_API_BASE_URL as string | undefined
+);
+
+export function resolveApiAssetUrl(url: string): string {
+  if (!url || !API_BASE) return url;
+  if (url.startsWith("/uploads/")) {
+    return `${API_BASE}${url}`;
+  }
+  return url;
+}
+
+const API_UNAVAILABLE_MESSAGE =
+  "Backend API is not connected to this site. Deploy mc-backend and configure VITE_API_BASE_URL.";
 
 let accessTokenMemory: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
@@ -28,6 +49,29 @@ export function setAuthTokenAndSession(
   }
 }
 
+async function readJsonSafe<T>(
+  response: Response
+): Promise<{ parsed: boolean; data?: T; isEmptyOrHtml: boolean }> {
+  const text = await response.text();
+  const trimmed = text.trim();
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+
+  if (
+    !trimmed ||
+    contentType.includes("text/html") ||
+    trimmed.startsWith("<!DOCTYPE") ||
+    trimmed.startsWith("<html")
+  ) {
+    return { parsed: false, isEmptyOrHtml: true };
+  }
+
+  try {
+    return { parsed: true, data: JSON.parse(trimmed) as T, isEmptyOrHtml: false };
+  } catch {
+    return { parsed: false, isEmptyOrHtml: false };
+  }
+}
+
 export async function refreshAuthSession(): Promise<AuthSession | null> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
@@ -40,9 +84,13 @@ export async function refreshAuthSession(): Promise<AuthSession | null> {
           setAuthTokenAndSession(null, null);
           return null;
         }
-        const data = (await res.json()) as { user: AuthSession; accessToken: string };
-        setAuthTokenAndSession(data.accessToken, data.user);
-        return data.accessToken;
+        const result = await readJsonSafe<{ user: AuthSession; accessToken: string }>(res);
+        if (!result.parsed || !result.data?.accessToken || !result.data?.user) {
+          setAuthTokenAndSession(null, null);
+          return null;
+        }
+        setAuthTokenAndSession(result.data.accessToken, result.data.user);
+        return result.data.accessToken;
       } catch {
         return null;
       } finally {
@@ -73,16 +121,25 @@ export class ApiError extends Error {
   }
 }
 
-async function parseErrorMessage(response: Response): Promise<{ message: string; code?: string }> {
-  try {
-    const body = (await response.json()) as { error?: string; message?: string; code?: string };
+async function parseErrorMessage(
+  response: Response
+): Promise<{ message: string; code?: string }> {
+  const result = await readJsonSafe<{ error?: string; message?: string; code?: string }>(
+    response
+  );
+  if (result.parsed && result.data) {
     return {
-      message: body.error || body.message || `Request failed (${response.status})`,
-      code: body.code
+      message:
+        result.data.error ||
+        result.data.message ||
+        `Request failed (${response.status})`,
+      code: result.data.code
     };
-  } catch {
-    return { message: `Request failed (${response.status})` };
   }
+  if (result.isEmptyOrHtml && (response.status === 404 || response.status === 405)) {
+    return { message: API_UNAVAILABLE_MESSAGE, code: "API_UNAVAILABLE" };
+  }
+  return { message: `Request failed (${response.status})` };
 }
 
 export async function apiFetch<T>(
@@ -130,5 +187,14 @@ export async function apiFetch<T>(
   if (response.status === 204) {
     return undefined as T;
   }
-  return (await response.json()) as T;
+
+  const result = await readJsonSafe<T>(response);
+  if (!result.parsed) {
+    throw new ApiError(
+      result.isEmptyOrHtml ? 503 : response.status,
+      API_UNAVAILABLE_MESSAGE,
+      "API_UNAVAILABLE"
+    );
+  }
+  return result.data as T;
 }
