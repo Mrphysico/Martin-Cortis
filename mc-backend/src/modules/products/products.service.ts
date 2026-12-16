@@ -11,6 +11,7 @@ export interface ProductDto {
   color: string;
   price: number;
   compareAtPrice?: number;
+  shippingCost?: number;
   specs: string;
   description: string;
   image: string;
@@ -48,6 +49,9 @@ export function serializeProduct(
     price: product.price,
     ...(product.compareAtPrice && product.compareAtPrice > 0
       ? { compareAtPrice: product.compareAtPrice }
+      : {}),
+    ...(product.shippingCost !== null && product.shippingCost !== undefined
+      ? { shippingCost: product.shippingCost }
       : {}),
     specs: product.specs,
     description: product.description,

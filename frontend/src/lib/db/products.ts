@@ -109,6 +109,7 @@ export interface ProductInput {
   color: string;
   price: number;
   compareAtPrice?: number;
+  shippingCost?: number | null;
   specs: string;
   description: string;
   image: string;

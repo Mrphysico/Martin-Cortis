@@ -46,6 +46,7 @@ export interface Product {
   color: string;
   price: number;
   compareAtPrice?: number;
+  shippingCost?: number;
   specs: string;
   description: string;
   image: string;

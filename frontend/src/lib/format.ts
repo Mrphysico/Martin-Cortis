@@ -19,6 +19,40 @@ export function formatINR(num: number): string {
   return "₹" + num.toLocaleString("en-IN");
 }
 
+export function computeOrderShipping(
+  items: Array<{ id: string }>,
+  products: Product[],
+  subtotal: number,
+  freeShippingThreshold: number,
+  shippingFee: number
+): { shipping: number; hasCustomShipping: boolean } {
+  const defaultShipping = subtotal >= freeShippingThreshold ? 0 : shippingFee;
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const matched = items
+    .map((item) => productMap.get(item.id))
+    .filter((p): p is Product => Boolean(p));
+
+  if (matched.length === 0) {
+    return { shipping: defaultShipping, hasCustomShipping: false };
+  }
+
+  const customFees = matched
+    .map((p) => p.shippingCost)
+    .filter((fee): fee is number => fee !== undefined && fee !== null);
+  const hasDefaultItem = matched.some(
+    (p) => p.shippingCost === undefined || p.shippingCost === null
+  );
+
+  if (customFees.length === 0) {
+    return { shipping: defaultShipping, hasCustomShipping: false };
+  }
+
+  return {
+    shipping: Math.max(...customFees, hasDefaultItem ? defaultShipping : 0),
+    hasCustomShipping: true
+  };
+}
+
 export function formatDateTimeIN(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;

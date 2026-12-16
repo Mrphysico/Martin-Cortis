@@ -201,6 +201,13 @@ export function ProductModal() {
                 </h3>
                 <p id="modal-price" className="text-lg font-semibold text-ink mt-1">
                   {activeModalItem ? formatINR(activeModalItem.price) : "₹2,899"}
+                  {activeModalItem?.shippingCost !== undefined && (
+                    <span className="ml-2 text-xs font-normal text-inkMuted">
+                      {activeModalItem.shippingCost === 0
+                        ? "• Free shipping"
+                        : `• +${formatINR(activeModalItem.shippingCost)} shipping`}
+                    </span>
+                  )}
                 </p>
               </div>
 

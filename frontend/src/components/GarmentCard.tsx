@@ -79,7 +79,17 @@ export function GarmentCard({ item, previewOnly = false }: GarmentCardProps) {
               {formatINR(item.price)}
             </span>
           </div>
-          <p className="text-[11px] text-inkMuted">{item.specs}</p>
+          <p className="text-[11px] text-inkMuted">
+            {item.specs}
+            {item.shippingCost !== undefined && (
+              <span className="text-rust font-medium">
+                {item.specs ? " • " : ""}
+                {item.shippingCost === 0
+                  ? "Free shipping"
+                  : `+${formatINR(item.shippingCost)} shipping`}
+              </span>
+            )}
+          </p>
         </div>
       </div>
 

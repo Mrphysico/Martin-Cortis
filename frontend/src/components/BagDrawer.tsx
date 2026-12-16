@@ -1,11 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useProducts } from "../context/ProductsContext";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
-import { formatINR } from "../lib/format";
+import { computeOrderShipping, formatINR } from "../lib/format";
 
 export function BagDrawer() {
   const { user } = useAuth();
+  const { publishedProducts } = useProducts();
   const { settings } = useSettings();
   const navigate = useNavigate();
   const {
@@ -19,6 +21,13 @@ export function BagDrawer() {
   } = useStore();
 
   const threshold = settings.freeShippingThreshold;
+  const { shipping, hasCustomShipping } = computeOrderShipping(
+    bag,
+    publishedProducts,
+    subtotal,
+    threshold,
+    settings.shippingFee
+  );
 
   const handleCheckout = () => {
     if (bag.length === 0) return;
@@ -69,7 +78,17 @@ export function BagDrawer() {
           id="shipping-bar-wrap"
           className="px-6 py-2.5 bg-newsprintDeep/60 border-b border-ruleLine text-xs text-ink"
         >
-          {subtotal >= threshold ? (
+          {bag.length > 0 && hasCustomShipping ? (
+            shipping === 0 ? (
+              <>
+                This order qualifies for <span className="font-semibold text-rust">Free Shipping</span>.
+              </>
+            ) : (
+              <>
+                Shipping for this selection: <span className="font-semibold">{formatINR(shipping)}</span>
+              </>
+            )
+          ) : subtotal >= threshold ? (
             <>
               You have unlocked <span className="font-semibold text-rust">Free 24-Hour Express Shipping</span>.
             </>

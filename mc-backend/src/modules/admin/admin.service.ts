@@ -42,6 +42,7 @@ export async function adminCreateProduct(
     color: string;
     price: number;
     compareAtPrice?: number | null;
+    shippingCost?: number | null;
     specs: string;
     description: string;
     image: string;
@@ -93,6 +94,10 @@ export async function adminCreateProduct(
           input.compareAtPrice && input.compareAtPrice > 0
             ? Math.round(input.compareAtPrice)
             : null,
+        shippingCost:
+          input.shippingCost !== undefined && input.shippingCost !== null
+            ? Math.max(0, Math.round(input.shippingCost))
+            : null,
         specs: input.specs.trim(),
         description: input.description.trim(),
         image: input.image.trim(),
@@ -132,6 +137,7 @@ export async function adminUpdateProduct(
     color: string;
     price: number;
     compareAtPrice: number | null;
+    shippingCost: number | null;
     specs: string;
     description: string;
     image: string;
@@ -184,6 +190,13 @@ export async function adminUpdateProduct(
           : null
         : current.compareAtPrice;
 
+    const nextShippingCost =
+      patch.shippingCost !== undefined
+        ? patch.shippingCost !== null
+          ? Math.max(0, Math.round(patch.shippingCost))
+          : null
+        : current.shippingCost;
+
     await tx.product.update({
       where: { id },
       data: {
@@ -193,6 +206,7 @@ export async function adminUpdateProduct(
         color: (patch.color ?? current.color).trim(),
         price: patch.price !== undefined ? Math.round(patch.price) : current.price,
         compareAtPrice: nextCompareAtPrice,
+        shippingCost: nextShippingCost,
         specs: (patch.specs ?? current.specs).trim(),
         description: (patch.description ?? current.description).trim(),
         image: (patch.image ?? current.image).trim(),
@@ -249,6 +263,7 @@ export async function adminDuplicateProduct(id: string, actor: AuditActor): Prom
         color: source.color,
         price: source.price,
         compareAtPrice: source.compareAtPrice,
+        shippingCost: source.shippingCost,
         specs: source.specs,
         description: source.description,
         image: source.image,

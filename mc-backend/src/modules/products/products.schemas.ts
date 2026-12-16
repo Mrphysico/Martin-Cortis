@@ -31,6 +31,7 @@ export const ProductInputSchema = z.object({
   color: z.string().trim().max(100).optional().default(""),
   price: z.number().int("Price must be integer rupees.").positive("Price must be greater than ₹0."),
   compareAtPrice: z.number().int().nonnegative().optional().nullable(),
+  shippingCost: z.number().int("Shipping cost must be integer rupees.").min(0, "Shipping cost cannot be negative.").max(100_000).optional().nullable(),
   specs: z.string().trim().max(300).optional().default(""),
   description: z.string().trim().max(5000).optional().default(""),
   image: ImageStringSchema,

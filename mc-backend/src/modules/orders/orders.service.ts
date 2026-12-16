@@ -333,7 +333,20 @@ export async function createOrderForUser(
     const freeThreshold =
       settings?.freeShippingThreshold ?? DEFAULT_STORE_SETTINGS.freeShippingThreshold;
     const shippingFee = settings?.shippingFee ?? DEFAULT_STORE_SETTINGS.shippingFee;
-    const shipping = subtotal >= freeThreshold ? 0 : shippingFee;
+    const defaultShipping = subtotal >= freeThreshold ? 0 : shippingFee;
+    const orderedProducts = normalizedItems
+      .map((item) => productMap.get(item.productId))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    const customShippingFees = orderedProducts
+      .map((p) => p.shippingCost)
+      .filter((fee): fee is number => fee !== null && fee !== undefined);
+    const hasDefaultShippingProduct = orderedProducts.some(
+      (p) => p.shippingCost === null || p.shippingCost === undefined
+    );
+    const shipping =
+      customShippingFees.length === 0
+        ? defaultShipping
+        : Math.max(...customShippingFees, hasDefaultShippingProduct ? defaultShipping : 0);
     const total = Math.max(0, subtotal - discount + shipping);
 
     // Order ID from PostgreSQL sequence

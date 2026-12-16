@@ -284,42 +284,44 @@ describe("Orders, Server Pricing, Ownership, Atomic Stock Concurrency & Razorpay
   });
 
   it("exposes Razorpay public config and verifies checkout HMAC signatures", async () => {
-    const cfgRes = await request(app).get("/api/payments/razorpay/config");
-    expect(cfgRes.status).toBe(200);
-    expect(cfgRes.body.enabled).toBe(false);
-
-    const orderRes = await request(app)
-      .post("/api/orders")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        items: [{ productId, size: "34", qty: 1 }],
-        paymentMethod: "CARD",
-        address: {
-          fullName: "Buyer One",
-          mobile: "9820112233",
-          line1: "123 Hill Road",
-          city: "Mumbai",
-          state: "Maharashtra",
-          pincode: "400050"
-        },
-        saveAddress: false
-      });
-    expect(orderRes.status).toBe(201);
-    const cardOrderId = orderRes.body.id;
-    createdOrderIds.push(cardOrderId);
-
-    const rzpRes = await request(app)
-      .post("/api/payments/razorpay/order")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ orderId: cardOrderId });
-    expect(rzpRes.status).toBe(200);
-    const { razorpayOrderId } = rzpRes.body;
-
     const prevKeyId = env.RAZORPAY_KEY_ID;
     const prevKeySecret = env.RAZORPAY_KEY_SECRET;
-    env.RAZORPAY_KEY_ID = "rzp_test_local123";
-    env.RAZORPAY_KEY_SECRET = "rzp_test_secret_123456";
+    env.RAZORPAY_KEY_ID = "";
+    env.RAZORPAY_KEY_SECRET = "";
     try {
+      const cfgRes = await request(app).get("/api/payments/razorpay/config");
+      expect(cfgRes.status).toBe(200);
+      expect(cfgRes.body.enabled).toBe(false);
+
+      const orderRes = await request(app)
+        .post("/api/orders")
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({
+          items: [{ productId, size: "34", qty: 1 }],
+          paymentMethod: "CARD",
+          address: {
+            fullName: "Buyer One",
+            mobile: "9820112233",
+            line1: "123 Hill Road",
+            city: "Mumbai",
+            state: "Maharashtra",
+            pincode: "400050"
+          },
+          saveAddress: false
+        });
+      expect(orderRes.status).toBe(201);
+      const cardOrderId = orderRes.body.id;
+      createdOrderIds.push(cardOrderId);
+
+      const rzpRes = await request(app)
+        .post("/api/payments/razorpay/order")
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({ orderId: cardOrderId });
+      expect(rzpRes.status).toBe(200);
+      const { razorpayOrderId } = rzpRes.body;
+
+      env.RAZORPAY_KEY_ID = "rzp_test_local123";
+      env.RAZORPAY_KEY_SECRET = "rzp_test_secret_123456";
       const paymentId = `pay_checkout_${suffix}`;
       const badVerify = await request(app)
         .post("/api/payments/razorpay/verify")

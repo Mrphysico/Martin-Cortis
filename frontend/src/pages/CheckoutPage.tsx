@@ -15,14 +15,14 @@ import {
   validateCouponCode
 } from "../lib/db";
 import { RazorpayDismissedError } from "../lib/razorpay";
-import { formatINR } from "../lib/format";
+import { formatINR, computeOrderShipping } from "../lib/format";
 import type { Address, Coupon, Order } from "../types";
 
 export function CheckoutPage() {
   const { user } = useAuth();
   const { settings } = useSettings();
   const { refreshLiveStats } = useLiveStats();
-  const { refreshProducts } = useProducts();
+  const { publishedProducts, refreshProducts } = useProducts();
   const { bag, subtotal, clearBag } = useStore();
   const navigate = useNavigate();
 
@@ -126,8 +126,13 @@ export function CheckoutPage() {
   }
 
   const discount = appliedCoupon ? appliedCoupon.discount : 0;
-  const shipping =
-    subtotal >= settings.freeShippingThreshold ? 0 : settings.shippingFee;
+  const { shipping } = computeOrderShipping(
+    bag,
+    publishedProducts,
+    subtotal,
+    settings.freeShippingThreshold,
+    settings.shippingFee
+  );
   const total = Math.max(0, subtotal - discount + shipping);
 
   const isNewAddress = selectedAddressId === "new";

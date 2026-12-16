@@ -222,7 +222,33 @@ function ProductList() {
   const [published, setPublished] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<Product | null>(null);
+  const [editingShipId, setEditingShipId] = useState<string | null>(null);
+  const [shipDraft, setShipDraft] = useState("");
+  const [savingShip, setSavingShip] = useState(false);
   const rows = products.filter((p) => (!category || p.category === category) && (!status || getProductStatus(p, settings.lowStockThreshold) === status) && (!published || String(p.published) === published) && `${p.title} ${p.color}`.toLowerCase().includes(query.toLowerCase()));
+  const saveProductShipping = async (productId: string, rawVal: string | null) => {
+    if (!user) return;
+    let nextShipping: number | null = null;
+    if (rawVal !== null && rawVal.trim() !== "") {
+      const parsed = Number(rawVal);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        showToast("Enter a valid non-negative shipping cost.", "error");
+        return;
+      }
+      nextShipping = Math.round(parsed);
+    }
+    setSavingShip(true);
+    try {
+      await updateProduct(productId, { shippingCost: nextShipping }, actorFrom(user));
+      setEditingShipId(null);
+      await refresh();
+      showToast(nextShipping === null ? "Product shipping cost cleared (using store default)." : "Product shipping cost updated.");
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Could not update product shipping.", "error");
+    } finally {
+      setSavingShip(false);
+    }
+  };
   const performDelete = async () => {
     if (!confirm || !user) return;
     try { await deleteProduct(confirm.id, actorFrom(user)); await refresh(); showToast("Product deleted."); }
@@ -232,11 +258,19 @@ function ProductList() {
   const cols: DataColumn<Product>[] = [
     { key: "title", header: "Product", sortValue: (p) => p.title, render: (p) => <div className="flex min-w-48 items-center gap-3"><img src={p.image} alt="" className="h-12 w-10 rounded object-cover" /><div><p className="font-medium">{p.title}</p><p className="text-[10px] text-inkMuted">{getCategoryLabel(p.category)} · {p.color}</p></div></div> },
     { key: "price", header: "Price", sortValue: (p) => p.price, render: (p) => formatINR(p.price) },
+    {
+      key: "shippingCost",
+      header: "Shipping",
+      sortValue: (p) => p.shippingCost ?? -1,
+      render: (p) => editingShipId === p.id
+        ? <div className="flex items-center gap-1.5"><input aria-label={`Shipping cost for ${p.title}`} type="number" min="0" step="1" placeholder="Default" className={`${input} w-20`} value={shipDraft} onChange={(e) => setShipDraft(e.target.value)} /><button type="button" disabled={savingShip} className="underline text-[11px]" onClick={() => void saveProductShipping(p.id, shipDraft)}>Save</button><button type="button" disabled={savingShip} className="underline text-[11px] text-rose-700" onClick={() => void saveProductShipping(p.id, null)}>Clear</button><button type="button" className="underline text-[11px] text-inkMuted" onClick={() => setEditingShipId(null)}>Cancel</button></div>
+        : <span>{p.shippingCost === undefined ? <span className="text-inkMuted">Default</span> : p.shippingCost === 0 ? "Free (₹0)" : formatINR(p.shippingCost)}</span>
+    },
     { key: "stock", header: "Stock", sortValue: getTotalStock, render: (p) => getTotalStock(p) },
     { key: "status", header: "Status", render: (p) => <span className="rounded bg-newsprintDeep px-2 py-1 text-[10px]">{getProductStatus(p, settings.lowStockThreshold).replace("_", " ")}</span> },
     { key: "published", header: "Published", render: (p) => <button className="min-h-10 underline" onClick={async () => { if (!user) return; try { await updateProduct(p.id, { published: !p.published }, actorFrom(user)); await refresh(); } catch (e) { showToast(e instanceof Error ? e.message : "Update failed.", "error"); } }}>{p.published ? "Yes" : "No"}</button> },
     { key: "updatedAt", header: "Updated", sortValue: (p) => p.updatedAt, render: (p) => formatDateTimeIN(p.updatedAt) },
-    { key: "actions", header: "Actions", render: (p) => <div className="flex min-w-36 gap-2"><button className="underline" onClick={() => navigate(`/admin/products/${p.id}`)}>Edit</button><button className="underline" onClick={async () => { if (!user) return; try { const copy = await duplicateProduct(p.id, actorFrom(user)); await refresh(); navigate(`/admin/products/${copy.id}`); } catch (e) { showToast(e instanceof Error ? e.message : "Duplicate failed.", "error"); } }}>Copy</button><button className="text-rose-700 underline" onClick={() => setConfirm(p)}>Delete</button></div> }
+    { key: "actions", header: "Actions", render: (p) => <div className="flex min-w-44 flex-wrap gap-2"><button type="button" className="underline" onClick={() => navigate(`/admin/products/${p.id}`)}>Edit</button><button type="button" className="underline" onClick={() => { setEditingShipId(p.id); setShipDraft(p.shippingCost !== undefined ? String(p.shippingCost) : ""); }}>Shipping</button>{p.shippingCost !== undefined && <button type="button" className="text-rose-700 underline" onClick={() => void saveProductShipping(p.id, null)}>Clear ship</button>}<button type="button" className="underline" onClick={async () => { if (!user) return; try { const copy = await duplicateProduct(p.id, actorFrom(user)); await refresh(); navigate(`/admin/products/${copy.id}`); } catch (e) { showToast(e instanceof Error ? e.message : "Duplicate failed.", "error"); } }}>Copy</button><button type="button" className="text-rose-700 underline" onClick={() => setConfirm(p)}>Delete</button></div> }
   ];
   return <><PageTitle title="Products" subtitle={`${products.length} products in your catalog.`} action={<Link className={primary} to="/admin/products/new">Add product</Link>} />
     <div className="mb-4 flex flex-wrap gap-2"><select className={`${input} w-auto`} value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option><option value="men">Men</option><option value="women">Women</option><option value="accessories">Accessories</option></select><select className={`${input} w-auto`} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All stock</option><option value="in_stock">In stock</option><option value="low_stock">Low stock</option><option value="sold_out">Sold out</option></select><select className={`${input} w-auto`} value={published} onChange={(e) => setPublished(e.target.value)}><option value="">Published & unpublished</option><option value="true">Published</option><option value="false">Unpublished</option></select></div>
@@ -282,11 +316,11 @@ function ProductForm() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const existing = products.find((p) => p.id === id);
-  const [form, setForm] = useState({ title: "", slug: "", category: "men" as ProductCategory, color: "", price: "", compareAtPrice: "", specs: "", description: "", sizes: [...ALL_PRODUCT_SIZES] as ProductSize[], stock: emptyStock(), featured: false, published: true });
+  const [form, setForm] = useState({ title: "", slug: "", category: "men" as ProductCategory, color: "", price: "", compareAtPrice: "", shippingCost: "", specs: "", description: "", sizes: [...ALL_PRODUCT_SIZES] as ProductSize[], stock: emptyStock(), featured: false, published: true });
   const [images, setImages] = useState<string[]>([]);
   const [alphaSizing, setAlphaSizing] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { if (existing) { const useAlpha = existing.category === "accessories" && existing.sizes.length > 0 && existing.sizes.every((size) => ALPHA_SIZES.includes(size)); setAlphaSizing(useAlpha); setImages([existing.image, ...(existing.gallery || [])].filter(Boolean).slice(0, 5)); setForm({ title: existing.title, slug: existing.slug, category: existing.category, color: existing.color, price: String(existing.price), compareAtPrice: existing.compareAtPrice ? String(existing.compareAtPrice) : "", specs: existing.specs, description: existing.description, sizes: [...existing.sizes], stock: { ...emptyStock(), ...existing.stock }, featured: existing.featured, published: existing.published }); } }, [existing]);
+  useEffect(() => { if (existing) { const useAlpha = existing.category === "accessories" && existing.sizes.length > 0 && existing.sizes.every((size) => ALPHA_SIZES.includes(size)); setAlphaSizing(useAlpha); setImages([existing.image, ...(existing.gallery || [])].filter(Boolean).slice(0, 5)); setForm({ title: existing.title, slug: existing.slug, category: existing.category, color: existing.color, price: String(existing.price), compareAtPrice: existing.compareAtPrice ? String(existing.compareAtPrice) : "", shippingCost: existing.shippingCost !== undefined ? String(existing.shippingCost) : "", specs: existing.specs, description: existing.description, sizes: [...existing.sizes], stock: { ...emptyStock(), ...existing.stock }, featured: existing.featured, published: existing.published }); } }, [existing]);
   const set = (key: string, value: string | boolean) => setForm((f) => ({ ...f, [key]: value }));
   const handleImages = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -319,7 +353,12 @@ function ProductForm() {
     try {
       if (images.length === 0) throw new Error("Upload at least one product image.");
       if (form.sizes.length === 0) throw new Error("Select at least one product size.");
-      const payload = { ...form, price: Number(form.price), compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, image: images[0], gallery: images.slice(1) };
+      const trimmedShip = form.shippingCost.trim();
+      const parsedShip = trimmedShip === "" ? null : Number(trimmedShip);
+      if (parsedShip !== null && (!Number.isFinite(parsedShip) || parsedShip < 0)) {
+        throw new Error("Shipping cost must be ₹0 or greater.");
+      }
+      const payload = { ...form, price: Number(form.price), compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, shippingCost: parsedShip === null ? null : Math.round(parsedShip), image: images[0], gallery: images.slice(1) };
       if (existing) await updateProduct(id, payload, actorFrom(user));
       else await createProduct(payload, actorFrom(user));
       await refresh(); showToast(existing ? "Product updated." : "Product created."); navigate("/admin/products");
@@ -337,6 +376,7 @@ function ProductForm() {
           <FormField label="Color" htmlFor="color"><input id="color" className={input} value={form.color} onChange={(e) => set("color", e.target.value)} /></FormField>
           <FormField label="Price (₹)" htmlFor="price"><input required min="1" type="number" id="price" className={input} value={form.price} onChange={(e) => set("price", e.target.value)} /></FormField>
           <FormField label="Compare-at price (₹)" htmlFor="compare"><input min="0" type="number" id="compare" className={input} value={form.compareAtPrice} onChange={(e) => set("compareAtPrice", e.target.value)} /></FormField>
+          <FormField label="Shipping cost (₹, optional)" htmlFor="shippingCost" hint="Leave blank for store default, 0 for Free shipping."><div className="space-y-1.5"><input min="0" step="1" type="number" id="shippingCost" placeholder="Store default" className={input} value={form.shippingCost} onChange={(e) => set("shippingCost", e.target.value)} /><div className="flex gap-3 text-[11px]"><button type="button" className="underline text-inkMuted hover:text-ink" onClick={() => set("shippingCost", "0")}>Set Free (₹0)</button>{form.shippingCost !== "" && <button type="button" className="underline text-rose-700" onClick={() => set("shippingCost", "")}>Delete / use default</button>}</div></div></FormField>
           <FormField label="Specifications" htmlFor="specs"><input id="specs" className={input} value={form.specs} onChange={(e) => set("specs", e.target.value)} /></FormField>
         </div>
         <FormField label="Product images (up to 5)" htmlFor="product-images" hint="JPG, PNG, or WEBP · maximum 5 MB each. Images are resized and stored in this browser."><input id="product-images" type="file" accept="image/jpeg,image/png,image/webp" multiple className={`${input} file:mr-2 file:border-0 file:bg-transparent`} onChange={(e) => { void handleImages(e.currentTarget.files); e.currentTarget.value = ""; }} /></FormField>
@@ -347,7 +387,7 @@ function ProductForm() {
         <div className="flex flex-wrap gap-5 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={form.featured} onChange={(e) => set("featured", e.target.checked)} />Featured</label><label className="flex items-center gap-2"><input type="checkbox" checked={form.published} onChange={(e) => set("published", e.target.checked)} />Published</label></div>
         <button className={primary} type="submit">Save product</button>
       </div>
-      <aside className="space-y-3"><p className="text-xs uppercase tracking-wider text-inkMuted">Storefront preview</p>{getStorageUsageInfo().nearLimit && <p className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Browser storage is nearly full. Remove unused images or upload smaller files.</p>}<GarmentCard item={{ id: "product-preview", slug: form.slug, title: form.title || "Product title", category: form.category, color: form.color, price: Number(form.price) || 0, compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, specs: form.specs, description: form.description, image: images[0] || "", gallery: images.slice(1), sizes: form.sizes, stock: form.stock, featured: form.featured, published: form.published, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }} previewOnly /></aside>
+      <aside className="space-y-3"><p className="text-xs uppercase tracking-wider text-inkMuted">Storefront preview</p>{getStorageUsageInfo().nearLimit && <p className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Browser storage is nearly full. Remove unused images or upload smaller files.</p>}<GarmentCard item={{ id: "product-preview", slug: form.slug, title: form.title || "Product title", category: form.category, color: form.color, price: Number(form.price) || 0, compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, shippingCost: form.shippingCost.trim() !== "" ? Math.max(0, Math.round(Number(form.shippingCost) || 0)) : undefined, specs: form.specs, description: form.description, image: images[0] || "", gallery: images.slice(1), sizes: form.sizes, stock: form.stock, featured: form.featured, published: form.published, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }} previewOnly /></aside>
     </form>
   </>;
 }

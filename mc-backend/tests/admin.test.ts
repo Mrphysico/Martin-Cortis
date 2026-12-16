@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { prisma } from "../src/lib/prisma";
+import { PRODUCT_SIZES } from "../src/lib/constants";
 
 const app = createApp();
 
@@ -223,6 +224,74 @@ describe("Admin Guards, Status Transitions, Profile & Audit Log", () => {
       expect(fetchDeleted.status).toBe(404);
     } finally {
       await prisma.product.deleteMany({ where: { id: tempProdId } });
+    }
+  });
+
+  it("supports per-product shippingCost create, update, clear (null), and order shipping calculation", async () => {
+    const slug = `prod-ship-${suffix}`;
+    const createRes = await request(app)
+      .post("/api/admin/products")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        title: `Product Shipping Cargo ${suffix}`,
+        slug,
+        category: "men",
+        color: "Olive",
+        price: 1200,
+        shippingCost: 149,
+        specs: "Ripstop",
+        description: "Test",
+        image: "https://example.com/p.jpg",
+        sizes: ["32"],
+        stock: Object.fromEntries(PRODUCT_SIZES.map((s) => [s, s === "32" ? 5 : 0])),
+        featured: false,
+        published: true
+      });
+    expect(createRes.status).toBe(201);
+    const createdId = createRes.body.id;
+    expect(createRes.body.shippingCost).toBe(149);
+
+    try {
+      const orderWithCustomShip = await request(app)
+        .post("/api/orders")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({
+          items: [{ productId: createdId, size: "32", qty: 1 }],
+          paymentMethod: "COD",
+          address: {
+            fullName: "Guard Test User",
+            mobile: "9820112233",
+            line1: "10 Bandra West",
+            city: "Mumbai",
+            state: "Maharashtra",
+            pincode: "400050"
+          },
+          saveAddress: false
+        });
+      expect(orderWithCustomShip.status).toBe(201);
+      expect(orderWithCustomShip.body.shipping).toBe(149);
+      expect(orderWithCustomShip.body.total).toBe(1349);
+      await request(app)
+        .delete(`/api/admin/orders/${orderWithCustomShip.body.id}`)
+        .set("Authorization", `Bearer ${adminToken}`);
+
+      // Update product shippingCost to 0 (Free)
+      const freePatch = await request(app)
+        .patch(`/api/admin/products/${createdId}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ shippingCost: 0 });
+      expect(freePatch.status).toBe(200);
+      expect(freePatch.body.shippingCost).toBe(0);
+
+      // Clear product shippingCost (null -> back to store default)
+      const clearPatch = await request(app)
+        .patch(`/api/admin/products/${createdId}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ shippingCost: null });
+      expect(clearPatch.status).toBe(200);
+      expect(clearPatch.body.shippingCost).toBeUndefined();
+    } finally {
+      await prisma.product.deleteMany({ where: { id: createdId } });
     }
   });
 });

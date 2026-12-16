@@ -130,6 +130,7 @@ model Product {
   color          String          @default("")
   price          Int
   compareAtPrice Int?
+  shippingCost   Int?
   specs          String          @default("")
   description    String          @default("")
   image          String
