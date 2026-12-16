@@ -1,10 +1,12 @@
 import { createContext, Suspense, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useLiveStats } from "../context/LiveStatsContext";
 import { useSettings } from "../context/SettingsContext";
 import { GarmentCard } from "../components/GarmentCard";
 import { ALL_PRODUCT_SIZES } from "../data/garments";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { StarRating } from "../components/ui/StarRating";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { DataTable, type DataColumn } from "./components/DataTable";
 import { FormField } from "./components/FormField";
@@ -19,6 +21,7 @@ import {
   createProduct,
   deleteCoupon,
   deleteProduct,
+  deleteReviewAdmin,
   duplicateProduct,
   exportAllData,
   getAllowedNextStatuses,
@@ -26,11 +29,13 @@ import {
   getTotalStock,
   importAllData,
   listActivity,
+  listAllReviewsAdmin,
   listCoupons,
   listOrders,
   listProducts,
   listUsers,
   resetDemoData,
+  setReviewPublishedAdmin,
   setUserBlocked,
   setUserRole,
   adminResetUserPassword,
@@ -46,13 +51,14 @@ import {
   getStorageUsageInfo
 } from "../lib/db";
 import { formatDateTimeIN, formatINR, getCategoryLabel, ORDER_STATUS_LABELS } from "../lib/format";
-import type { ActivityLog, AdminActor, Coupon, Order, OrderStatus, Product, ProductCategory, ProductSize, Settings, User } from "../types";
+import type { ActivityLog, AdminActor, Coupon, Order, OrderStatus, Product, ProductCategory, ProductSize, Review, Settings, User } from "../types";
 
 interface AdminData {
   products: Product[];
   orders: Order[];
   users: User[];
   coupons: Coupon[];
+  reviews: Review[];
   activity: ActivityLog[];
   refresh: () => Promise<void>;
 }
@@ -70,13 +76,15 @@ function DataProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [activity, setActivity] = useState<ActivityLog[]>([]);
   const refresh = useCallback(async () => {
-    const [p, o, u, c, a] = await Promise.all([listProducts(), listOrders(), listUsers(), listCoupons(), listActivity()]);
+    const [p, o, u, c, r, a] = await Promise.all([listProducts(), listOrders(), listUsers(), listCoupons(), listAllReviewsAdmin(), listActivity()]);
     setProducts(p);
     setOrders(o);
     setUsers(u);
     setCoupons(c);
+    setReviews(r);
     setActivity(a);
   }, []);
   useEffect(() => {
@@ -89,7 +97,7 @@ function DataProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("storage", sync);
     };
   }, [refresh]);
-  return <DataContext.Provider value={{ products, orders, users, coupons, activity, refresh }}>{children}</DataContext.Provider>;
+  return <DataContext.Provider value={{ products, orders, users, coupons, reviews, activity, refresh }}>{children}</DataContext.Provider>;
 }
 
 const button = "inline-flex min-h-[40px] items-center justify-center rounded px-4 py-2 text-xs font-medium transition-colors disabled:opacity-50";
@@ -106,7 +114,7 @@ function AdminLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const nav = [
     ["Dashboard", "/admin"], ["Products", "/admin/products"], ["Orders", "/admin/orders"],
-    ["Customers", "/admin/customers"], ["Coupons", "/admin/coupons"], ["Inventory", "/admin/inventory"],
+    ["Customers", "/admin/customers"], ["Reviews", "/admin/reviews"], ["Coupons", "/admin/coupons"], ["Inventory", "/admin/inventory"],
     ["Activity Log", "/admin/activity"], ["Settings", "/admin/settings"]
   ];
   return (
@@ -152,6 +160,7 @@ function PageTitle({ title, subtitle, action }: { title: string; subtitle?: stri
 function Dashboard() {
   const { products, orders, users } = useAdminData();
   const { settings } = useSettings();
+  const { stats, loading: statsLoading } = useLiveStats();
   const [range, setRange] = useState("30");
   const now = Date.now();
   const start = range === "all" ? 0 : range === "today" ? new Date().setHours(0, 0, 0, 0) : now - Number(range) * 86400000;
@@ -179,6 +188,13 @@ function Dashboard() {
       <StatCard label="Pending orders" value={pending.length} to="/admin/orders" />
       <StatCard label="Low-stock products" value={low.length} to="/admin/inventory" />
       <StatCard label="Customers" value={users.filter((u) => u.role === "customer").length} to="/admin/customers" />
+    </div>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <StatCard label="Online now (5m)" value={statsLoading ? "…" : stats.activeNow} sublabel="Live active visitors" />
+      <StatCard label="Total site visits" value={statsLoading ? "…" : stats.totalVisits.toLocaleString("en-IN")} sublabel="Recorded page sessions" />
+      <StatCard label="Unique visitors" value={statsLoading ? "…" : stats.uniqueVisitors.toLocaleString("en-IN")} sublabel="Distinct browsers" />
+      <StatCard label="Member visits" value={statsLoading ? "…" : stats.memberVisits.toLocaleString("en-IN")} sublabel="Signed-in member visits" />
+      <StatCard label="Customer rating" value={statsLoading ? "…" : stats.totalReviews > 0 ? `${stats.averageRating.toFixed(1)} / 5` : "—"} sublabel={`${stats.totalReviews} published reviews`} to="/admin/reviews" />
     </div>
     <div className="mt-5 grid gap-4 xl:grid-cols-2">
       <section className={`${card} p-5`}><h2 className="mb-4 font-serif text-xl">Revenue · last 7 days</h2><div className="flex h-48 items-end gap-3 border-b border-ruleLine pb-2">{dailyRevenue.map((d) => <div key={d.label} className="flex h-full flex-1 flex-col items-center justify-end gap-2"><div title={formatINR(d.total)} className="w-full max-w-12 rounded-t bg-rust/80" style={{ height: `${Math.max(3, (d.total / maxRevenue) * 85)}%` }} /><span className="text-[9px] text-inkMuted">{d.label}</span></div>)}</div></section>
@@ -446,7 +462,30 @@ function Activity() {
     { key: "action", header: "Action", sortValue: (a) => a.action, render: (a) => <span>{a.action}{a.detail && <span className="block text-[10px] text-inkMuted">{a.detail}</span>}</span> },
     { key: "entity", header: "Entity", render: (a) => a.entityId && a.entity === "order" ? <Link className="underline" to={`/admin/orders/${encodeURIComponent(a.entityId)}`}>{a.entity} · {a.entityId}</Link> : `${a.entity}${a.entityId ? ` · ${a.entityId}` : ""}` }
   ];
-  return <><PageTitle title="Activity log" subtitle="Recent admin actions (up to 500 records)." /><div className="mb-3"><select className={`${input} w-auto`} value={entity} onChange={(e) => setEntity(e.target.value)}><option value="">All entities</option>{["product","order","user","coupon","settings"].map((e) => <option key={e}>{e}</option>)}</select></div><DataTable rows={rows} columns={cols} getRowId={(a) => a.id} searchQuery={query} onSearchChange={setQuery} searchPlaceholder="Search activity" /></>;
+  return <><PageTitle title="Activity log" subtitle="Recent admin actions (up to 500 records)." /><div className="mb-3"><select className={`${input} w-auto`} value={entity} onChange={(e) => setEntity(e.target.value)}><option value="">All entities</option>{["product","order","user","coupon","settings","review"].map((e) => <option key={e}>{e}</option>)}</select></div><DataTable rows={rows} columns={cols} getRowId={(a) => a.id} searchQuery={query} onSearchChange={setQuery} searchPlaceholder="Search activity" /></>;
+}
+
+function ReviewsAdmin() {
+  const { reviews, refresh } = useAdminData();
+  const { refreshLiveStats } = useLiveStats();
+  const { showToast } = useToast();
+  const [query, setQuery] = useState("");
+  const [visibility, setVisibility] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<Review | null>(null);
+  const rows = reviews.filter((r) => (!visibility || String(r.published) === visibility) && `${r.authorName} ${r.location} ${r.title} ${r.comment} ${r.productTitle || ""}`.toLowerCase().includes(query.toLowerCase()));
+  const cols: DataColumn<Review>[] = [
+    { key: "author", header: "Reviewer", sortValue: (r) => r.authorName, render: (r) => <div><p className="font-medium">{r.authorName}{r.verified && <span className="ml-2 rounded bg-[#E6EFE4] px-1.5 py-0.5 text-[9px] font-semibold text-[#1E4620]">Verified</span>}</p>{r.location && <p className="text-[10px] text-inkMuted">{r.location}</p>}</div> },
+    { key: "rating", header: "Rating", sortValue: (r) => r.rating, render: (r) => <StarRating value={r.rating} /> },
+    { key: "comment", header: "Review", render: (r) => <div className="max-w-md">{r.title && <p className="font-medium">{r.title}</p>}<p className="text-inkMuted">{r.comment}</p>{r.productTitle && <p className="text-[10px] text-rust mt-0.5">{r.productTitle}</p>}</div> },
+    { key: "published", header: "Published", render: (r) => <button className="underline" onClick={async () => { try { await setReviewPublishedAdmin(r.id, !r.published); await Promise.all([refresh(), refreshLiveStats()]); showToast(r.published ? "Review hidden." : "Review published."); } catch (e) { showToast(e instanceof Error ? e.message : "Could not update review.", "error"); } }}>{r.published ? "Yes" : "Hidden"}</button> },
+    { key: "createdAt", header: "Date", sortValue: (r) => r.createdAt, render: (r) => formatDateTimeIN(r.createdAt) },
+    { key: "actions", header: "Actions", render: (r) => <button className="text-rose-700 underline" onClick={() => setConfirmDelete(r)}>Delete</button> }
+  ];
+  return <><PageTitle title="Customer Reviews" subtitle={`${reviews.length} total reviews in PostgreSQL.`} />
+    <div className="mb-3"><select className={`${input} w-auto`} value={visibility} onChange={(e) => setVisibility(e.target.value)}><option value="">All visibility</option><option value="true">Published</option><option value="false">Hidden</option></select></div>
+    <DataTable rows={rows} columns={cols} getRowId={(r) => r.id} searchQuery={query} onSearchChange={setQuery} searchPlaceholder="Search reviewer, product or text" />
+    <ConfirmDialog open={Boolean(confirmDelete)} title="Delete review?" description="This review will be permanently removed from PostgreSQL." confirmLabel="Delete review" danger onCancel={() => setConfirmDelete(null)} onConfirm={async () => { if (!confirmDelete) return; try { await deleteReviewAdmin(confirmDelete.id); await Promise.all([refresh(), refreshLiveStats()]); showToast("Review deleted."); } catch (e) { showToast(e instanceof Error ? e.message : "Could not delete review.", "error"); } setConfirmDelete(null); }} />
+  </>;
 }
 
 function SettingsPage() {
@@ -477,6 +516,7 @@ export default function AdminApp() {
     <Route path="products" element={<ProductList />} /><Route path="products/new" element={<ProductForm />} /><Route path="products/:id" element={<ProductForm />} />
     <Route path="orders" element={<OrdersList />} /><Route path="orders/:orderId" element={<OrderDetail />} />
     <Route path="customers" element={<Customers />} /><Route path="customers/:userId" element={<CustomerDetail />} />
+    <Route path="reviews" element={<ReviewsAdmin />} />
     <Route path="coupons" element={<Coupons />} /><Route path="inventory" element={<Inventory />} /><Route path="activity" element={<Activity />} /><Route path="settings" element={<SettingsPage />} />
     <Route path="*" element={<Navigate to="/admin" replace />} />
   </Routes></Suspense></AdminLayout></DataProvider></ToastProvider>;

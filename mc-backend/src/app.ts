@@ -13,7 +13,9 @@ import { couponsRouter } from "./modules/coupons/coupons.routes";
 import { meOrdersRouter, ordersRouter, trackRouter } from "./modules/orders/orders.routes";
 import { paymentsRouter, webhooksRouter } from "./modules/payments/payments.routes";
 import { productsRouter } from "./modules/products/products.routes";
+import { reviewsRouter } from "./modules/reviews/reviews.routes";
 import { settingsRouter } from "./modules/settings/settings.routes";
+import { statsRouter } from "./modules/stats/stats.routes";
 import { uploadsRouter } from "./modules/uploads/uploads.routes";
 import { UPLOADS_DIR } from "./modules/uploads/uploads.service";
 import { meRouter } from "./modules/users/users.routes";
@@ -60,6 +62,8 @@ export function createApp() {
 
   app.use("/api/auth", authRouter);
   app.use("/api/products", productsRouter);
+  app.use("/api/reviews", reviewsRouter);
+  app.use("/api/stats", statsRouter);
   app.use("/api/settings", settingsRouter);
   app.use("/api/me/orders", meOrdersRouter);
   app.use("/api/me", meRouter);

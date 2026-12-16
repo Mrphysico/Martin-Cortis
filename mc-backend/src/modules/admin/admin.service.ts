@@ -13,6 +13,7 @@ import {
 } from "../orders/orders.service";
 import { getAllowedNextStatuses } from "../orders/orders.transitions";
 import { serializeProduct, slugifyTitle, type ProductDto } from "../products/products.service";
+import { serializeReview, type ReviewDto } from "../reviews/reviews.service";
 import { serializeSettings, type SettingsDto } from "../settings/settings.service";
 import { serializeUser, type UserProfileDto } from "../users/users.service";
 
@@ -1031,4 +1032,60 @@ export async function adminExportSnapshot() {
         },
     activity
   };
+}
+
+// ---------------- Reviews Moderation ----------------
+
+export async function adminListReviews(): Promise<ReviewDto[]> {
+  const rows = await prisma.review.findMany({
+    include: { product: { select: { title: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 500
+  });
+  return rows.map(serializeReview);
+}
+
+export async function adminSetReviewPublished(
+  id: string,
+  published: boolean,
+  actor: AuditActor
+): Promise<ReviewDto> {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.review.findUnique({ where: { id } });
+    if (!existing) {
+      throw new HttpError(404, "Review not found.");
+    }
+    const updated = await tx.review.update({
+      where: { id },
+      data: { published },
+      include: { product: { select: { title: true } } }
+    });
+    await recordAuditLog(
+      tx,
+      actor,
+      published ? "Published review" : "Hidden review",
+      "review",
+      id,
+      `${updated.authorName} (${updated.rating}★)`
+    );
+    return serializeReview(updated);
+  });
+}
+
+export async function adminDeleteReview(id: string, actor: AuditActor): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.review.findUnique({ where: { id } });
+    if (!existing) {
+      throw new HttpError(404, "Review not found.");
+    }
+    await tx.review.delete({ where: { id } });
+    await recordAuditLog(
+      tx,
+      actor,
+      "Deleted review",
+      "review",
+      id,
+      `${existing.authorName} (${existing.rating}★)`
+    );
+  });
 }

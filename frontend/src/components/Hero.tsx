@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useLiveStats } from "../context/LiveStatsContext";
 
 export function Hero() {
+  const { stats, loading } = useLiveStats();
   const heroRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoError, setVideoError] = useState(false);
@@ -148,11 +150,14 @@ export function Hero() {
         </div>
       </div>
 
-      {/* 4-Column Trust & Dispatch Bar (2x2 on Mobile/Tablet, 4-Col on Desktop) */}
+      {/* 4-Column Live Status & Dispatch Bar (2x2 on Mobile/Tablet, 4-Col on Desktop) */}
       <div className="border-t border-[#E5E5E5] bg-white">
         <div className="max-w-[1400px] mx-auto grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Item 1 */}
-          <div className="px-4 py-4 sm:px-6 sm:py-5 flex items-center justify-start lg:justify-center gap-3 sm:gap-3.5">
+          {/* Item 1: Live Visits & Members */}
+          <a
+            href="#reviews"
+            className="px-4 py-4 sm:px-6 sm:py-5 flex items-center justify-start lg:justify-center gap-3 sm:gap-3.5 hover:bg-newsprintWarm/50 transition-colors"
+          >
             <svg className="w-5 h-5 sm:w-6 sm:h-6 text-rust shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
               <circle cx="9" cy="8" r="3" />
               <circle cx="16.5" cy="9" r="2.5" />
@@ -160,21 +165,52 @@ export function Hero() {
               <path strokeLinecap="round" d="M14.5 18.5c.7-2 2.1-3 3.8-3 1.2 0 2.3.5 3.2 1.8" />
             </svg>
             <div>
-              <p className="text-[15px] font-medium text-ink leading-tight">2 lakh+</p>
-              <p className="text-xs text-inkMuted mt-0.5">customers so far</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-[15px] font-medium text-ink leading-tight">
+                  {loading
+                    ? "…"
+                    : `${stats.totalVisits.toLocaleString("en-IN")} ${stats.totalVisits === 1 ? "visit" : "visits"}`}
+                </p>
+                {!loading && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    {stats.activeNow} live
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-inkMuted mt-0.5">
+                {loading
+                  ? "loading live status"
+                  : `${stats.registeredMembers.toLocaleString("en-IN")} ${stats.registeredMembers === 1 ? "member" : "members"} • ${stats.memberVisits.toLocaleString("en-IN")} member ${stats.memberVisits === 1 ? "visit" : "visits"}`}
+              </p>
             </div>
-          </div>
+          </a>
 
-          {/* Item 2 */}
-          <div className="px-4 py-4 sm:px-6 sm:py-5 flex items-center justify-start lg:justify-center gap-3 sm:gap-3.5 border-l border-[#E5E5E5]">
+          {/* Item 2: Live Reviews & Rating */}
+          <a
+            href="#reviews"
+            className="px-4 py-4 sm:px-6 sm:py-5 flex items-center justify-start lg:justify-center gap-3 sm:gap-3.5 border-l border-[#E5E5E5] hover:bg-newsprintWarm/50 transition-colors"
+          >
             <svg className="w-5 h-5 sm:w-6 sm:h-6 text-rust shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
               <path strokeLinejoin="round" d="M12 3.5l2.6 5.3 5.9.8-4.2 4.1 1 5.8L12 16.8l-5.3 2.7 1-5.8-4.2-4.1 5.9-.8L12 3.5z" />
             </svg>
             <div>
-              <p className="text-[15px] font-medium text-ink leading-tight">4.5</p>
-              <p className="text-xs text-inkMuted mt-0.5">from 2991 reviews</p>
+              <p className="text-[15px] font-medium text-ink leading-tight">
+                {loading
+                  ? "…"
+                  : stats.totalReviews > 0
+                    ? `${stats.averageRating.toFixed(1)} / 5`
+                    : "No reviews"}
+              </p>
+              <p className="text-xs text-inkMuted mt-0.5">
+                {loading
+                  ? "loading live reviews"
+                  : stats.totalReviews > 0
+                    ? `from ${stats.totalReviews.toLocaleString("en-IN")} live ${stats.totalReviews === 1 ? "review" : "reviews"}`
+                    : "be the first to review"}
+              </p>
             </div>
-          </div>
+          </a>
 
           {/* Item 3 */}
           <div className="px-4 py-4 sm:px-6 sm:py-5 flex items-center justify-start lg:justify-center gap-3 sm:gap-3.5 border-t lg:border-t-0 lg:border-l border-[#E5E5E5]">

@@ -38,3 +38,27 @@ export const authRateLimiter = rateLimit({
     code: "RATE_LIMITED"
   }
 });
+
+export const visitRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: shouldSkipInTest,
+  message: {
+    error: "Too many visit tracking updates.",
+    code: "RATE_LIMITED"
+  }
+});
+
+export const reviewRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: shouldSkipInTest,
+  message: {
+    error: "Too many reviews submitted. Please try again later.",
+    code: "RATE_LIMITED"
+  }
+});

@@ -136,9 +136,44 @@ export interface ActivityLog {
   adminId: string;
   adminName: string;
   action: string;
-  entity: "product" | "order" | "user" | "coupon" | "settings";
+  entity: "product" | "order" | "user" | "coupon" | "settings" | "review";
   entityId?: string;
   detail?: string;
+}
+
+export interface LiveStats {
+  totalVisits: number;
+  uniqueVisitors: number;
+  memberVisits: number;
+  activeNow: number;
+  registeredMembers: number;
+  totalOrders: number;
+  totalReviews: number;
+  averageRating: number;
+  updatedAt: string;
+}
+
+export interface Review {
+  id: string;
+  productId?: string;
+  productTitle?: string;
+  userId?: string;
+  authorName: string;
+  location: string;
+  rating: number;
+  title: string;
+  comment: string;
+  verified: boolean;
+  published: boolean;
+  createdAt: string;
+}
+
+export interface ReviewsResponse {
+  reviews: Review[];
+  summary: {
+    totalReviews: number;
+    averageRating: number;
+  };
 }
 
 export interface AdminActor {

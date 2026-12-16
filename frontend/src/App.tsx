@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
+import { LiveStatsProvider } from "./context/LiveStatsContext";
 import { ProductsProvider } from "./context/ProductsContext";
 import { SettingsProvider } from "./context/SettingsContext";
 import { StoreProvider } from "./context/StoreContext";
@@ -25,50 +26,52 @@ const AdminApp = lazy(() => import("./admin/AdminApp"));
 export function App() {
   return (
     <AuthProvider>
-      <SettingsProvider>
-        <ProductsProvider>
-          <StoreProvider>
-            <BrowserRouter>
-              <ScrollToTop />
-              <Routes>
-                <Route element={<RequireAdmin />}>
-                  <Route
-                    path="/admin/*"
-                    element={
-                      <Suspense fallback={<div className="min-h-screen bg-newsprintWarm p-8 text-center text-xs text-inkMuted">Loading administration…</div>}>
-                        <AdminApp />
-                      </Suspense>
-                    }
-                  />
-                </Route>
-                <Route element={<Layout />}>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/men" element={<CategoryPage />} />
-                  <Route path="/women" element={<CategoryPage />} />
-                  <Route path="/accessories" element={<CategoryPage />} />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/signup" element={<SignupPage />} />
-                  <Route path="/track" element={<TrackOrderPage />} />
-
-                  <Route element={<RequireAuth />}>
-                    <Route path="/checkout" element={<CheckoutPage />} />
-                    <Route path="/order-success/:orderId" element={<OrderSuccessPage />} />
-                    <Route path="/account" element={<AccountPage />} />
-                    <Route path="/account/orders" element={<MyOrdersPage />} />
+      <LiveStatsProvider>
+        <SettingsProvider>
+          <ProductsProvider>
+            <StoreProvider>
+              <BrowserRouter>
+                <ScrollToTop />
+                <Routes>
+                  <Route element={<RequireAdmin />}>
                     <Route
-                      path="/account/orders/:orderId"
-                      element={<CustomerOrderDetailPage />}
+                      path="/admin/*"
+                      element={
+                        <Suspense fallback={<div className="min-h-screen bg-newsprintWarm p-8 text-center text-xs text-inkMuted">Loading administration…</div>}>
+                          <AdminApp />
+                        </Suspense>
+                      }
                     />
-                    <Route path="/account/profile" element={<ProfilePage />} />
                   </Route>
+                  <Route element={<Layout />}>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/men" element={<CategoryPage />} />
+                    <Route path="/women" element={<CategoryPage />} />
+                    <Route path="/accessories" element={<CategoryPage />} />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/signup" element={<SignupPage />} />
+                    <Route path="/track" element={<TrackOrderPage />} />
 
-                  <Route path="*" element={<NotFoundPage />} />
-                </Route>
-              </Routes>
-            </BrowserRouter>
-          </StoreProvider>
-        </ProductsProvider>
-      </SettingsProvider>
+                    <Route element={<RequireAuth />}>
+                      <Route path="/checkout" element={<CheckoutPage />} />
+                      <Route path="/order-success/:orderId" element={<OrderSuccessPage />} />
+                      <Route path="/account" element={<AccountPage />} />
+                      <Route path="/account/orders" element={<MyOrdersPage />} />
+                      <Route
+                        path="/account/orders/:orderId"
+                        element={<CustomerOrderDetailPage />}
+                      />
+                      <Route path="/account/profile" element={<ProfilePage />} />
+                    </Route>
+
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Route>
+                </Routes>
+              </BrowserRouter>
+            </StoreProvider>
+          </ProductsProvider>
+        </SettingsProvider>
+      </LiveStatsProvider>
     </AuthProvider>
   );
 }

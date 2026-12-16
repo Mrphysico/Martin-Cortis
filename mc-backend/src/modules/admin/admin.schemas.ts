@@ -45,3 +45,7 @@ export const AdminBlockUserSchema = z.object({
 export const AdminRoleUserSchema = z.object({
   role: z.enum(["customer", "admin"])
 });
+
+export const AdminReviewPublishSchema = z.object({
+  published: z.boolean()
+});

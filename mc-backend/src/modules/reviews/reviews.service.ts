@@ -1,0 +1,138 @@
+import type { Review } from "@prisma/client";
+import { HttpError } from "../../lib/errors";
+import { prisma } from "../../lib/prisma";
+import type { AuthenticatedUser } from "../../middleware/auth";
+import type { CreateReviewInput } from "./reviews.schemas";
+
+export interface ReviewDto {
+  id: string;
+  productId?: string;
+  productTitle?: string;
+  userId?: string;
+  authorName: string;
+  location: string;
+  rating: number;
+  title: string;
+  comment: string;
+  verified: boolean;
+  published: boolean;
+  createdAt: string;
+}
+
+export interface ReviewsListDto {
+  reviews: ReviewDto[];
+  summary: {
+    totalReviews: number;
+    averageRating: number;
+  };
+}
+
+export function serializeReview(
+  row: Review & { product?: { title: string } | null }
+): ReviewDto {
+  return {
+    id: row.id,
+    ...(row.productId ? { productId: row.productId } : {}),
+    ...(row.product?.title ? { productTitle: row.product.title } : {}),
+    ...(row.userId ? { userId: row.userId } : {}),
+    authorName: row.authorName,
+    location: row.location,
+    rating: row.rating,
+    title: row.title,
+    comment: row.comment,
+    verified: row.verified,
+    published: row.published,
+    createdAt: row.createdAt.toISOString()
+  };
+}
+
+export async function listPublishedReviews(options?: {
+  productId?: string;
+  limit?: number;
+}): Promise<ReviewsListDto> {
+  const where = {
+    published: true,
+    ...(options?.productId ? { productId: options.productId } : {})
+  };
+  const limit = Math.min(Math.max(1, options?.limit ?? 30), 100);
+
+  const rows = await prisma.review.findMany({
+    where,
+    include: { product: { select: { title: true } } },
+    orderBy: { createdAt: "desc" },
+    take: limit
+  });
+  const agg = await prisma.review.aggregate({
+    where,
+    _count: { _all: true },
+    _avg: { rating: true }
+  });
+
+  const totalReviews = agg._count._all;
+  const averageRating =
+    totalReviews > 0 && agg._avg.rating !== null
+      ? Math.round(agg._avg.rating * 10) / 10
+      : 0;
+
+  return {
+    reviews: rows.map(serializeReview),
+    summary: {
+      totalReviews,
+      averageRating
+    }
+  };
+}
+
+export async function createReview(
+  input: CreateReviewInput,
+  user?: AuthenticatedUser
+): Promise<ReviewDto> {
+  const normalizedProductId = input.productId?.trim() || null;
+
+  if (normalizedProductId) {
+    const product = await prisma.product.findFirst({
+      where: { id: normalizedProductId, published: true },
+      select: { id: true }
+    });
+    if (!product) {
+      throw new HttpError(404, "Product not found.");
+    }
+  }
+
+  const resolvedAuthor = (input.authorName?.trim() || user?.name?.trim() || "").slice(0, 80);
+  if (resolvedAuthor.length < 2) {
+    throw new HttpError(400, "Please enter your name (at least 2 characters).", "VALIDATION_ERROR");
+  }
+
+  let verified = false;
+  if (user) {
+    const matchingOrder = await prisma.order.findFirst({
+      where: {
+        userId: user.id,
+        status: { not: "cancelled" },
+        ...(normalizedProductId
+          ? { items: { some: { productId: normalizedProductId } } }
+          : {})
+      },
+      select: { id: true }
+    });
+    verified = Boolean(matchingOrder);
+  }
+
+  const created = await prisma.review.create({
+    data: {
+      productId: normalizedProductId,
+      userId: user?.id ?? null,
+      authorName: resolvedAuthor,
+      location: input.location.trim(),
+      rating: input.rating,
+      title: input.title.trim(),
+      comment: input.comment.trim(),
+      verified,
+      published: true
+    },
+    include: { product: { select: { title: true } } }
+  });
+
+  return serializeReview(created);
+}

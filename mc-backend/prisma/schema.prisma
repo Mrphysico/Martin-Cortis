@@ -59,6 +59,7 @@ enum ActivityEntity {
   user
   coupon
   settings
+  review
 }
 
 model User {
@@ -74,6 +75,7 @@ model User {
   addresses     Address[]
   orders        Order[]
   refreshTokens RefreshToken[]
+  reviews       Review[]
 }
 
 model Address {
@@ -138,6 +140,7 @@ model Product {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   stockEntries   ProductStock[]
+  reviews        Review[]
 }
 
 model ProductStock {
@@ -252,4 +255,42 @@ model WebhookEvent {
   provider    String
   eventType   String
   processedAt DateTime @default(now())
+}
+
+model SiteStats {
+  id             String   @id @default("default")
+  totalVisits    Int      @default(0)
+  uniqueVisitors Int      @default(0)
+  memberVisits   Int      @default(0)
+  updatedAt      DateTime @updatedAt
+}
+
+model SiteVisitor {
+  visitorId      String   @id
+  lastUserId     String?
+  visitCount     Int      @default(1)
+  firstVisitedAt DateTime @default(now())
+  lastSeenAt     DateTime @default(now())
+
+  @@index([lastSeenAt])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  authorName String
+  location   String   @default("")
+  rating     Int
+  title      String   @default("")
+  comment    String
+  verified   Boolean  @default(false)
+  published  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([productId, published, createdAt])
+  @@index([published, createdAt])
 }

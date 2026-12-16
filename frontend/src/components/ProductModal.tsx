@@ -1,23 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "../context/AuthContext";
+import { useLiveStats } from "../context/LiveStatsContext";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
 import {
+  createReview,
   getProductSizesAvailability,
   getProductStatus,
-  getProductStockLabel
+  getProductStockLabel,
+  listReviews
 } from "../lib/db";
 import {
+  formatDateIN,
   formatINR,
   getCategoryLabel,
   getStockBadgeStyle
 } from "../lib/format";
+import type { Review } from "../types";
+import { StarRating } from "./ui/StarRating";
 
 const MODAL_FALLBACK_IMAGE =
   "https://placehold.co/800x1066/EAE3D2/1C1A17?text=MARTIN+CORTIS";
 
 export function ProductModal() {
   const [selectedImage, setSelectedImage] = useState("");
+  const { user } = useAuth();
+  const { refreshLiveStats } = useLiveStats();
   const { settings } = useSettings();
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewSummary, setReviewSummary] = useState({ totalReviews: 0, averageRating: 0 });
+  const [reviewFormOpen, setReviewFormOpen] = useState(false);
+  const [revName, setRevName] = useState(user?.name || "");
+  const [revRating, setRevRating] = useState(5);
+  const [revComment, setRevComment] = useState("");
+  const [revError, setRevError] = useState<string | null>(null);
+  const [revSaving, setRevSaving] = useState(false);
   const {
     activeModalItem,
     isProductModalOpen,
@@ -45,7 +62,72 @@ export function ProductModal() {
     : [];
   useEffect(() => {
     setSelectedImage(activeModalItem?.image || "");
-  }, [activeModalItem?.id, activeModalItem?.image]);
+    setReviewFormOpen(false);
+    setRevError(null);
+    if (!activeModalItem?.id || !isProductModalOpen) return;
+
+    let active = true;
+    listReviews({ productId: activeModalItem.id, limit: 10 })
+      .then((res) => {
+        if (!active) return;
+        setReviews(res.reviews);
+        setReviewSummary(res.summary);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [activeModalItem?.id, activeModalItem?.image, isProductModalOpen]);
+
+  useEffect(() => {
+    if (user?.name && !revName) {
+      setRevName(user.name);
+    }
+  }, [user?.name, revName]);
+
+  const handleModalReviewSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeModalItem) return;
+    setRevError(null);
+    const author = revName.trim() || user?.name?.trim() || "";
+    if (author.length < 2) {
+      setRevError("Enter your name (min 2 chars).");
+      return;
+    }
+    if (revComment.trim().length < 5) {
+      setRevError("Write at least 5 characters.");
+      return;
+    }
+
+    setRevSaving(true);
+    try {
+      const created = await createReview(
+        {
+          productId: activeModalItem.id,
+          authorName: author,
+          rating: revRating,
+          comment: revComment.trim()
+        },
+        Boolean(user)
+      );
+      setReviews((prev) => [created, ...prev]);
+      setReviewSummary((prev) => {
+        const nextTotal = prev.totalReviews + 1;
+        const nextAvg =
+          Math.round(((prev.averageRating * prev.totalReviews + created.rating) / nextTotal) * 10) /
+          10;
+        return { totalReviews: nextTotal, averageRating: nextAvg };
+      });
+      setRevComment("");
+      setReviewFormOpen(false);
+      await refreshLiveStats();
+    } catch (err) {
+      setRevError(err instanceof Error ? err.message : "Could not save review.");
+    } finally {
+      setRevSaving(false);
+    }
+  };
 
   return (
     <div
@@ -217,6 +299,89 @@ export function ProductModal() {
               {soldOut ? "Currently Sold Out" : "Add to Bag"}
             </button>
           </div>
+        </div>
+
+        {/* Product Live Reviews */}
+        <div className="border-t border-ruleLine bg-newsprintWarm/40 px-6 py-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-ink">
+                Reviews
+              </span>
+              {reviewSummary.totalReviews > 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-xs text-inkMuted">
+                  <StarRating value={reviewSummary.averageRating} />
+                  <span>
+                    {reviewSummary.averageRating.toFixed(1)} ({reviewSummary.totalReviews})
+                  </span>
+                </span>
+              ) : (
+                <span className="text-xs text-inkMuted">No reviews yet</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setReviewFormOpen((v) => !v)}
+              className="text-xs font-medium text-rust underline cursor-pointer"
+            >
+              {reviewFormOpen ? "Cancel" : "Write a review"}
+            </button>
+          </div>
+
+          {reviewFormOpen && (
+            <form onSubmit={handleModalReviewSubmit} className="bg-newsprint border border-ruleLine rounded p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <input
+                  value={revName}
+                  onChange={(e) => setRevName(e.target.value)}
+                  placeholder="Your name"
+                  className="flex-1 px-2.5 py-1.5 rounded border border-ruleLine text-xs bg-newsprintWarm/30 focus:outline-none focus:border-ink"
+                />
+                <StarRating value={revRating} onChange={setRevRating} />
+              </div>
+              <textarea
+                rows={2}
+                value={revComment}
+                onChange={(e) => setRevComment(e.target.value)}
+                placeholder="Share fit, fabric, and sizing feedback..."
+                className="w-full px-2.5 py-1.5 rounded border border-ruleLine text-xs bg-newsprintWarm/30 focus:outline-none focus:border-ink"
+              />
+              {revError && <p className="text-[11px] text-[#8A3912]">{revError}</p>}
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={revSaving}
+                  className="px-3.5 py-1.5 rounded bg-ink text-newsprint text-[11px] uppercase tracking-wider font-medium cursor-pointer disabled:opacity-50"
+                >
+                  {revSaving ? "Posting…" : "Post Review"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {reviews.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {reviews.slice(0, 4).map((rev) => (
+                <div
+                  key={rev.id}
+                  className="bg-newsprint border border-ruleLine rounded p-3 text-xs space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <StarRating value={rev.rating} />
+                    {rev.verified && (
+                      <span className="text-[10px] font-semibold text-[#1E4620]">
+                        Verified Buyer
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-ink leading-snug">“{rev.comment}”</p>
+                  <p className="text-[10px] text-inkMuted">
+                    {rev.authorName} · {formatDateIN(rev.createdAt)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

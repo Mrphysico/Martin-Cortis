@@ -19,6 +19,7 @@ import {
   AdminOrderPaymentSchema,
   AdminOrderShippingSchema,
   AdminOrderStatusSchema,
+  AdminReviewPublishSchema,
   AdminRoleUserSchema
 } from "./admin.schemas";
 import {
@@ -28,6 +29,7 @@ import {
   adminCreateProduct,
   adminDeleteCoupon,
   adminDeleteProduct,
+  adminDeleteReview,
   adminDuplicateProduct,
   adminExportSnapshot,
   adminGetCustomer,
@@ -36,7 +38,9 @@ import {
   adminListCustomers,
   adminListOrders,
   adminListProducts,
+  adminListReviews,
   adminResetUserPassword,
+  adminSetReviewPublished,
   adminSetUserBlocked,
   adminSetUserRole,
   adminToggleCoupon,
@@ -199,4 +203,21 @@ adminRouter.patch("/settings", async (req, res) => {
 
 adminRouter.get("/export", async (_req, res) => {
   res.json(await adminExportSnapshot());
+});
+
+// Reviews
+adminRouter.get("/reviews", async (_req, res) => {
+  res.json(await adminListReviews());
+});
+
+adminRouter.patch("/reviews/:id/publish", async (req, res) => {
+  const body = parseSchema(AdminReviewPublishSchema, req.body);
+  res.json(
+    await adminSetReviewPublished(String(req.params.id), body.published, actorFromReq(req))
+  );
+});
+
+adminRouter.delete("/reviews/:id", async (req, res) => {
+  await adminDeleteReview(String(req.params.id), actorFromReq(req));
+  res.json({ ok: true });
 });

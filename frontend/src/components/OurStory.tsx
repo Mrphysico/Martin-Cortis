@@ -32,10 +32,10 @@ export function OurStory() {
           <div className="lg:col-span-5">
             <div className="p-6 sm:p-8 rounded border border-ruleLine bg-newsprintWarm space-y-3">
               <p className="font-serif italic text-xl sm:text-2xl text-ink leading-snug">
-                “The only pair of trousers I pack for a five-day work trip that ends with a Sunday morning ride.”
+                “Built for five-day work trips that finish on mountain switchbacks.”
               </p>
               <p className="text-xs uppercase tracking-wider text-inkMuted">
-                &mdash; Verified Rider Review &bull; Ladakh &amp; Mumbai
+                &mdash; Martin Cortis Design Note &bull; Mumbai Atelier
               </p>
             </div>
           </div>

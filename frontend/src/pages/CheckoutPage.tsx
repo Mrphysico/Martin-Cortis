@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useLiveStats } from "../context/LiveStatsContext";
 import { useProducts } from "../context/ProductsContext";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
@@ -17,6 +18,7 @@ import type { Address, Coupon, Order } from "../types";
 export function CheckoutPage() {
   const { user } = useAuth();
   const { settings } = useSettings();
+  const { refreshLiveStats } = useLiveStats();
   const { refreshProducts } = useProducts();
   const { bag, subtotal, clearBag } = useStore();
   const navigate = useNavigate();
@@ -245,7 +247,7 @@ export function CheckoutPage() {
       }
 
       clearBag();
-      await refreshProducts();
+      await Promise.all([refreshProducts(), refreshLiveStats()]);
       navigate(`/order-success/${order.id}`, { replace: true });
     } catch (err) {
       setSubmitError(

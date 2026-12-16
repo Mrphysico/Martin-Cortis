@@ -19,26 +19,33 @@ declare global {
   }
 }
 
-export async function requireAuth(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): Promise<void> {
-  const header = req.headers.authorization;
+async function resolveUserFromAuthHeader(
+  header: string | undefined,
+  strict: boolean
+): Promise<AuthenticatedUser | undefined> {
   if (!header || !header.startsWith("Bearer ")) {
-    throw new HttpError(401, "Authentication required.", "UNAUTHORIZED");
+    if (strict) {
+      throw new HttpError(401, "Authentication required.", "UNAUTHORIZED");
+    }
+    return undefined;
   }
 
   const token = header.slice("Bearer ".length).trim();
   if (!token) {
-    throw new HttpError(401, "Authentication required.", "UNAUTHORIZED");
+    if (strict) {
+      throw new HttpError(401, "Authentication required.", "UNAUTHORIZED");
+    }
+    return undefined;
   }
 
   let decoded;
   try {
     decoded = verifyAccessToken(token);
   } catch {
-    throw new HttpError(401, "Session expired or invalid token.", "TOKEN_INVALID");
+    if (strict) {
+      throw new HttpError(401, "Session expired or invalid token.", "TOKEN_INVALID");
+    }
+    return undefined;
   }
 
   const user = await prisma.user.findUnique({
@@ -54,18 +61,41 @@ export async function requireAuth(
   });
 
   if (!user) {
-    throw new HttpError(401, "Account not found.", "UNAUTHORIZED");
+    if (strict) {
+      throw new HttpError(401, "Account not found.", "UNAUTHORIZED");
+    }
+    return undefined;
   }
   if (user.blocked) {
-    throw new HttpError(403, "Your account has been suspended. Contact support.", "ACCOUNT_BLOCKED");
+    if (strict) {
+      throw new HttpError(403, "Your account has been suspended. Contact support.", "ACCOUNT_BLOCKED");
+    }
+    return undefined;
   }
 
-  req.user = {
+  return {
     id: user.id,
     name: user.name,
     email: user.email ?? "",
     mobile: user.mobile ?? "",
     role: user.role
   };
+}
+
+export async function requireAuth(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  req.user = await resolveUserFromAuthHeader(req.headers.authorization, true);
+  next();
+}
+
+export async function optionalAuth(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  req.user = await resolveUserFromAuthHeader(req.headers.authorization, false);
   next();
 }
