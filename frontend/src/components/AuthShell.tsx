@@ -9,10 +9,10 @@ export function AuthShell({ children }: AuthShellProps) {
     <section className="bg-newsprint py-14 sm:py-20 px-4 sm:px-6 lg:px-10">
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
         {/* Editorial Left Panel (Desktop Only) */}
-        <div className="hidden lg:flex lg:col-span-6 relative rounded overflow-hidden border border-ruleLine bg-[#2D2F27] min-h-[540px]">
+        <div className="hidden lg:flex lg:col-span-6 relative rounded overflow-hidden border border-ruleLine bg-[#2A2926] min-h-[540px]">
           <img
             src="/assets/auth-editorial.jpg"
-            alt="Martin Cortis olive utility jacket — Built for rides, treks, flights and long workdays."
+            alt="Model in dark tailored suit and long overcoat walking along an evening cobblestone boulevard"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
         </div>
