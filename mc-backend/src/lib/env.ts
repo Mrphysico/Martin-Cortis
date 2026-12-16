@@ -38,7 +38,13 @@ if (!parsed.success) {
 export const env = parsed.data;
 
 export function getAllowedOrigins(): string[] {
-  return env.CORS_ORIGIN.split(",")
+  const origins = env.CORS_ORIGIN.split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+
+  if (env.NODE_ENV !== "production") {
+    origins.push("http://127.0.0.1:5173");
+  }
+
+  return [...new Set(origins)];
 }
