@@ -85,6 +85,14 @@ export function OrderSuccessPage() {
               {order.paymentMethod} ({order.paymentStatus})
             </span>
           </div>
+          {order.razorpayPaymentId && (
+            <div className="flex justify-between">
+              <span className="text-inkMuted">Razorpay Ref</span>
+              <span className="font-mono text-[11px] text-ink">
+                {order.razorpayPaymentId}
+              </span>
+            </div>
+          )}
           {order.discount > 0 && (
             <div className="flex justify-between text-emerald-800">
               <span>Discount ({order.couponCode})</span>

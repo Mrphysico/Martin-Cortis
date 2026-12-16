@@ -37,6 +37,7 @@ export interface OrderDto {
   address: AddressDto;
   paymentMethod: "COD" | "UPI" | "CARD";
   paymentStatus: "pending" | "paid" | "refunded";
+  razorpayPaymentId?: string;
   status: Order["status"];
   courier?: string;
   trackingNumber?: string;
@@ -78,6 +79,7 @@ export function serializeOrder(
     address: order.addressSnapshot as unknown as AddressDto,
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
+    ...(order.razorpayPaymentId ? { razorpayPaymentId: order.razorpayPaymentId } : {}),
     status: order.status,
     ...(order.courier ? { courier: order.courier } : {}),
     ...(order.trackingNumber ? { trackingNumber: order.trackingNumber } : {}),

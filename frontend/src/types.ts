@@ -100,6 +100,7 @@ export interface Order {
   address: Address;
   paymentMethod: "COD" | "UPI" | "CARD";
   paymentStatus: "pending" | "paid" | "refunded";
+  razorpayPaymentId?: string;
   status: OrderStatus;
   courier?: string;
   trackingNumber?: string;

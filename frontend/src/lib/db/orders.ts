@@ -6,6 +6,7 @@ import type {
   OrderStatus
 } from "../../types";
 import { ApiError, apiFetch } from "../api";
+import { openRazorpayCheckout } from "../razorpay";
 import { notifyDbChange, readStorage, STORAGE_KEYS } from "./storage";
 
 const TRANSITION_MAP: Record<OrderStatus, OrderStatus[]> = {
@@ -113,6 +114,14 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
   return order;
 }
 
+export async function getRazorpayConfig(): Promise<{
+  enabled: boolean;
+  mode: "live" | "mock";
+  keyId: string | null;
+}> {
+  return apiFetch("/api/payments/razorpay/config");
+}
+
 export async function createRazorpayOrder(orderId: string): Promise<{
   mode: "live" | "mock";
   razorpayOrderId: string;
@@ -125,6 +134,56 @@ export async function createRazorpayOrder(orderId: string): Promise<{
     auth: true,
     body: JSON.stringify({ orderId })
   });
+}
+
+export async function verifyRazorpayPayment(payload: {
+  orderId: string;
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}): Promise<{ ok: true; order: Order }> {
+  const res = await apiFetch<{ ok: true; order: Order }>("/api/payments/razorpay/verify", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify(payload)
+  });
+  notifyDbChange(STORAGE_KEYS.ORDERS);
+  return res;
+}
+
+export async function completeRazorpayPaymentForOrder(options: {
+  order: Order;
+  storeName: string;
+  preferredMethod?: "upi" | "card";
+  upiId?: string;
+}): Promise<{ mode: "live" | "mock"; order: Order }> {
+  const rzpOrder = await createRazorpayOrder(options.order.id);
+  if (rzpOrder.mode !== "live" || !rzpOrder.keyId) {
+    return { mode: "mock", order: options.order };
+  }
+
+  const rzpResponse = await openRazorpayCheckout({
+    keyId: rzpOrder.keyId,
+    amount: rzpOrder.amount,
+    currency: rzpOrder.currency,
+    razorpayOrderId: rzpOrder.razorpayOrderId,
+    storeName: options.storeName,
+    orderId: options.order.id,
+    customerName: options.order.customerName,
+    customerEmail: options.order.customerEmail,
+    customerMobile: options.order.customerMobile,
+    preferredMethod: options.preferredMethod,
+    upiId: options.upiId
+  });
+
+  const verified = await verifyRazorpayPayment({
+    orderId: options.order.id,
+    razorpay_order_id: rzpResponse.razorpay_order_id,
+    razorpay_payment_id: rzpResponse.razorpay_payment_id,
+    razorpay_signature: rzpResponse.razorpay_signature
+  });
+
+  return { mode: "live", order: verified.order };
 }
 
 export async function cancelOrderByCustomer(

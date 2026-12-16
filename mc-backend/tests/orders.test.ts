@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
+import { env } from "../src/lib/env";
 import { prisma } from "../src/lib/prisma";
 
 const app = createApp();
@@ -280,5 +281,89 @@ describe("Orders, Server Pricing, Ownership, Atomic Stock Concurrency & Razorpay
     expect(trackRes.status).toBe(200);
     expect(trackRes.body.paymentStatus).toBe("paid");
     expect(trackRes.body.adminNotes).toBeUndefined();
+  });
+
+  it("exposes Razorpay public config and verifies checkout HMAC signatures", async () => {
+    const cfgRes = await request(app).get("/api/payments/razorpay/config");
+    expect(cfgRes.status).toBe(200);
+    expect(cfgRes.body.enabled).toBe(false);
+
+    const orderRes = await request(app)
+      .post("/api/orders")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({
+        items: [{ productId, size: "34", qty: 1 }],
+        paymentMethod: "CARD",
+        address: {
+          fullName: "Buyer One",
+          mobile: "9820112233",
+          line1: "123 Hill Road",
+          city: "Mumbai",
+          state: "Maharashtra",
+          pincode: "400050"
+        },
+        saveAddress: false
+      });
+    expect(orderRes.status).toBe(201);
+    const cardOrderId = orderRes.body.id;
+    createdOrderIds.push(cardOrderId);
+
+    const rzpRes = await request(app)
+      .post("/api/payments/razorpay/order")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ orderId: cardOrderId });
+    expect(rzpRes.status).toBe(200);
+    const { razorpayOrderId } = rzpRes.body;
+
+    const prevKeyId = env.RAZORPAY_KEY_ID;
+    const prevKeySecret = env.RAZORPAY_KEY_SECRET;
+    env.RAZORPAY_KEY_ID = "rzp_test_local123";
+    env.RAZORPAY_KEY_SECRET = "rzp_test_secret_123456";
+    try {
+      const paymentId = `pay_checkout_${suffix}`;
+      const badVerify = await request(app)
+        .post("/api/payments/razorpay/verify")
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({
+          orderId: cardOrderId,
+          razorpay_order_id: razorpayOrderId,
+          razorpay_payment_id: paymentId,
+          razorpay_signature: "invalid_sig"
+        });
+      expect(badVerify.status).toBe(401);
+
+      const validCheckoutSig = crypto
+        .createHmac("sha256", env.RAZORPAY_KEY_SECRET)
+        .update(`${razorpayOrderId}|${paymentId}`)
+        .digest("hex");
+
+      const wrongOwner = await request(app)
+        .post("/api/payments/razorpay/verify")
+        .set("Authorization", `Bearer ${tokenB}`)
+        .send({
+          orderId: cardOrderId,
+          razorpay_order_id: razorpayOrderId,
+          razorpay_payment_id: paymentId,
+          razorpay_signature: validCheckoutSig
+        });
+      expect(wrongOwner.status).toBe(404);
+
+      const okVerify = await request(app)
+        .post("/api/payments/razorpay/verify")
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({
+          orderId: cardOrderId,
+          razorpay_order_id: razorpayOrderId,
+          razorpay_payment_id: paymentId,
+          razorpay_signature: validCheckoutSig
+        });
+      expect(okVerify.status).toBe(200);
+      expect(okVerify.body.ok).toBe(true);
+      expect(okVerify.body.order.paymentStatus).toBe("paid");
+      expect(okVerify.body.order.razorpayPaymentId).toBe(paymentId);
+    } finally {
+      env.RAZORPAY_KEY_ID = prevKeyId;
+      env.RAZORPAY_KEY_SECRET = prevKeySecret;
+    }
   });
 });

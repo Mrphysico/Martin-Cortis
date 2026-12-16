@@ -5,10 +5,13 @@ import { OrderTimeline } from "../components/ui/OrderTimeline";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import { useProducts } from "../context/ProductsContext";
+import { useSettings } from "../context/SettingsContext";
 import {
   cancelOrderByCustomer,
+  completeRazorpayPaymentForOrder,
   DB_CHANGE_EVENT,
   getOrderById,
+  getRazorpayConfig,
   requestReturnByCustomer,
   STORAGE_KEYS
 } from "../lib/db";
@@ -19,9 +22,12 @@ import { NotFoundPage } from "./NotFoundPage";
 export function CustomerOrderDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const { user } = useAuth();
+  const { settings } = useSettings();
   const { refreshProducts } = useProducts();
 
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
+  const [razorpayEnabled, setRazorpayEnabled] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,6 +46,18 @@ export function CustomerOrderDetailPage() {
   useEffect(() => {
     document.title = orderId ? `Order ${orderId} — MARTIN CORTIS` : "Order — MARTIN CORTIS";
   }, [orderId]);
+
+  useEffect(() => {
+    let active = true;
+    getRazorpayConfig()
+      .then((cfg) => {
+        if (active) setRazorpayEnabled(cfg.enabled);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     loadOrder();
@@ -78,6 +96,30 @@ export function CustomerOrderDetailPage() {
   }
 
   const canCancel = order.status === "placed" || order.status === "confirmed";
+  const canPayOnline =
+    razorpayEnabled &&
+    order.paymentMethod !== "COD" &&
+    order.paymentStatus === "pending" &&
+    order.status !== "cancelled";
+
+  const handlePayNow = async () => {
+    setPaying(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      const result = await completeRazorpayPaymentForOrder({
+        order,
+        storeName: settings.storeName,
+        preferredMethod: order.paymentMethod === "UPI" ? "upi" : "card"
+      });
+      setOrder(result.order);
+      setFeedback("Payment verified via Razorpay.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Payment could not be completed.");
+    } finally {
+      setPaying(false);
+    }
+  };
 
   const deliveredEntry = [...order.timeline]
     .reverse()
@@ -142,6 +184,16 @@ export function CustomerOrderDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {canPayOnline && (
+            <button
+              type="button"
+              disabled={paying}
+              onClick={() => void handlePayNow()}
+              className="min-h-[40px] px-4 py-2 rounded bg-rust hover:bg-rustHover text-newsprint text-xs font-medium cursor-pointer disabled:opacity-50"
+            >
+              {paying ? "Opening Razorpay..." : `Pay ${formatINR(order.total)} with Razorpay`}
+            </button>
+          )}
           {canCancel && (
             <button
               type="button"
@@ -263,6 +315,14 @@ export function CustomerOrderDetailPage() {
                   {order.paymentMethod} ({order.paymentStatus})
                 </span>
               </div>
+              {order.razorpayPaymentId && (
+                <div className="flex justify-between text-inkMuted">
+                  <span>Payment Ref</span>
+                  <span className="font-mono text-[11px] text-ink">
+                    {order.razorpayPaymentId}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between text-inkMuted">
                 <span>Subtotal</span>
                 <span className="text-ink">{formatINR(order.subtotal)}</span>

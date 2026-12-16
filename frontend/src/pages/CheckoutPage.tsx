@@ -6,12 +6,15 @@ import { useProducts } from "../context/ProductsContext";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
 import {
+  cancelOrderByCustomer,
+  completeRazorpayPaymentForOrder,
   createOrder,
-  createRazorpayOrder,
+  getRazorpayConfig,
   getUserById,
   normalizeMobileDigits,
   validateCouponCode
 } from "../lib/db";
+import { RazorpayDismissedError } from "../lib/razorpay";
 import { formatINR } from "../lib/format";
 import type { Address, Coupon, Order } from "../types";
 
@@ -42,6 +45,7 @@ export function CheckoutPage() {
     useState<Order["paymentMethod"]>("UPI");
   const [upiId, setUpiId] = useState("");
   const [upiTouched, setUpiTouched] = useState(false);
+  const [razorpayEnabled, setRazorpayEnabled] = useState(false);
 
   // Coupon
   const [couponInput, setCouponInput] = useState("");
@@ -65,6 +69,15 @@ export function CheckoutPage() {
 
   useEffect(() => {
     document.title = "Checkout — MARTIN CORTIS";
+    let active = true;
+    getRazorpayConfig()
+      .then((cfg) => {
+        if (active) setRazorpayEnabled(cfg.enabled);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -137,10 +150,13 @@ export function CheckoutPage() {
   };
 
   const addrErrors = addrSubmitted ? getAddressErrors() : {};
+  const trimmedUpi = upiId.trim();
+  const upiInvalid = Boolean(trimmedUpi) && !/^[^\s@]+@[^\s@]+$/.test(trimmedUpi);
+  const upiRequiredMissing = !razorpayEnabled && !trimmedUpi;
   const upiError =
     paymentMethod === "UPI" &&
     (upiTouched || addrSubmitted) &&
-    !/^[^\s@]+@[^\s@]+$/.test(upiId.trim())
+    (upiRequiredMissing || upiInvalid)
       ? "Enter a valid UPI ID (for example name@upi)."
       : null;
 
@@ -214,7 +230,7 @@ export function CheckoutPage() {
 
     if (
       paymentMethod === "UPI" &&
-      !/^[^\s@]+@[^\s@]+$/.test(upiId.trim())
+      ((!razorpayEnabled && !trimmedUpi) || upiInvalid)
     ) {
       setUpiTouched(true);
       upiRef.current?.focus();
@@ -243,7 +259,24 @@ export function CheckoutPage() {
       });
 
       if (paymentMethod !== "COD") {
-        await createRazorpayOrder(order.id).catch(() => undefined);
+        try {
+          await completeRazorpayPaymentForOrder({
+            order,
+            storeName: settings.storeName,
+            preferredMethod: paymentMethod === "UPI" ? "upi" : "card",
+            upiId: trimmedUpi || undefined
+          });
+        } catch (payErr) {
+          await cancelOrderByCustomer(
+            order.id,
+            user.id,
+            payErr instanceof RazorpayDismissedError
+              ? "Online payment cancelled at checkout"
+              : "Online payment failed at checkout"
+          ).catch(() => undefined);
+          await refreshProducts().catch(() => undefined);
+          throw payErr;
+        }
       }
 
       clearBag();
@@ -481,13 +514,17 @@ export function CheckoutPage() {
                   onChange={() => setPaymentMethod("UPI")}
                   className="accent-[#B54A1C]"
                 />
-                <span className="font-medium text-ink">UPI (Demo)</span>
+                <span className="font-medium text-ink">
+                  {razorpayEnabled
+                    ? "UPI (Google Pay, PhonePe, Paytm via Razorpay)"
+                    : "UPI (Test Mode)"}
+                </span>
               </label>
 
               {paymentMethod === "UPI" && (
                 <div className="pl-7 pb-1">
                   <label htmlFor="chk-upi" className="block text-xs font-medium text-ink mb-1.5">
-                    UPI ID
+                    {razorpayEnabled ? "UPI ID (optional — or scan QR in Razorpay)" : "UPI ID"}
                   </label>
                   <input
                     ref={upiRef}
@@ -511,7 +548,11 @@ export function CheckoutPage() {
                   onChange={() => setPaymentMethod("CARD")}
                   className="accent-[#B54A1C]"
                 />
-                <span className="font-medium text-ink">Credit / Debit Card (Demo)</span>
+                <span className="font-medium text-ink">
+                  {razorpayEnabled
+                    ? "Credit / Debit Card / Netbanking (via Razorpay)"
+                    : "Credit / Debit Card (Test Mode)"}
+                </span>
               </label>
 
               <label className="flex items-center gap-3 p-3 rounded border border-ruleLine cursor-pointer">
@@ -629,7 +670,13 @@ export function CheckoutPage() {
             disabled={placing}
             className="w-full py-3.5 rounded bg-rust hover:bg-rustHover text-newsprint text-xs uppercase tracking-[0.15em] font-medium transition-colors cursor-pointer disabled:opacity-50"
           >
-            {placing ? "Placing Order..." : "Place Order"}
+            {placing
+              ? paymentMethod !== "COD" && razorpayEnabled
+                ? "Opening Razorpay..."
+                : "Placing Order..."
+              : paymentMethod !== "COD" && razorpayEnabled
+                ? `Pay ${formatINR(total)} with Razorpay`
+                : "Place Order"}
           </button>
         </aside>
       </form>

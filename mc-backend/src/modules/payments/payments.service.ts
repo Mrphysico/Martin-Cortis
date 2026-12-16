@@ -4,10 +4,27 @@ import { env } from "../../lib/env";
 import { HttpError } from "../../lib/errors";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
+import { serializeOrder, type OrderDto } from "../orders/orders.service";
 
 export const CreateRazorpayOrderSchema = z.object({
   orderId: z.string().trim().min(1)
 });
+
+export const VerifyRazorpayPaymentSchema = z.object({
+  orderId: z.string().trim().min(1),
+  razorpay_order_id: z.string().trim().min(1),
+  razorpay_payment_id: z.string().trim().min(1),
+  razorpay_signature: z.string().trim().min(1)
+});
+
+export function getRazorpayPublicConfig() {
+  const enabled = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+  return {
+    enabled,
+    mode: enabled ? ("live" as const) : ("mock" as const),
+    keyId: enabled ? env.RAZORPAY_KEY_ID : null
+  };
+}
 
 export async function createRazorpayOrderForCustomer(orderIdInput: string, userId: string) {
   const orderId = orderIdInput.trim().toUpperCase();
@@ -20,23 +37,34 @@ export async function createRazorpayOrderForCustomer(orderIdInput: string, userI
   if (order.paymentMethod === "COD") {
     throw new HttpError(400, "Cash on Delivery orders do not require online payment.");
   }
+  if (order.status === "cancelled") {
+    throw new HttpError(400, "Cancelled orders cannot be paid.");
+  }
   if (order.paymentStatus === "paid") {
     throw new HttpError(400, "Order is already paid.");
   }
 
-  if (order.razorpayOrderId) {
+  const hasLiveKeys = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+
+  if (
+    order.razorpayOrderId &&
+    (!hasLiveKeys || !order.razorpayOrderId.startsWith("order_test_"))
+  ) {
     return {
-      mode: env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET ? "live" : "mock",
+      mode: hasLiveKeys ? ("live" as const) : ("mock" as const),
       razorpayOrderId: order.razorpayOrderId,
       amount: order.total * 100,
       currency: "INR",
-      keyId: env.RAZORPAY_KEY_ID || null
+      keyId: hasLiveKeys ? env.RAZORPAY_KEY_ID : null
     };
   }
 
   const amountPaise = order.total * 100;
+  if (amountPaise < 100) {
+    throw new HttpError(400, "Online payment requires an order total of at least ₹1.");
+  }
 
-  if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET) {
+  if (hasLiveKeys) {
     const authHeader = Buffer.from(
       `${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`
     ).toString("base64");
@@ -110,6 +138,88 @@ export function verifyRazorpaySignature(
   const expBuf = Buffer.from(expected, "utf8");
   if (sigBuf.length !== expBuf.length) return false;
   return crypto.timingSafeEqual(sigBuf, expBuf);
+}
+
+export async function verifyRazorpayPaymentForCustomer(
+  input: z.infer<typeof VerifyRazorpayPaymentSchema>,
+  userId: string
+): Promise<{ ok: true; order: OrderDto }> {
+  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
+    throw new HttpError(503, "Razorpay credentials are not configured on the server.");
+  }
+
+  const orderId = input.orderId.trim().toUpperCase();
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, userId },
+    include: {
+      items: true,
+      timeline: { orderBy: { at: "asc" } }
+    }
+  });
+  if (!order) {
+    throw new HttpError(404, "Order not found.");
+  }
+  if (order.paymentMethod === "COD") {
+    throw new HttpError(400, "Cash on Delivery orders cannot be verified as Razorpay payments.");
+  }
+  if (order.status === "cancelled") {
+    throw new HttpError(400, "Cancelled orders cannot be paid.");
+  }
+  if (order.razorpayOrderId !== input.razorpay_order_id) {
+    throw new HttpError(400, "Razorpay order ID does not match this order.");
+  }
+
+  const payload = Buffer.from(
+    `${input.razorpay_order_id}|${input.razorpay_payment_id}`,
+    "utf8"
+  );
+  const valid = verifyRazorpaySignature(
+    payload,
+    input.razorpay_signature,
+    env.RAZORPAY_KEY_SECRET
+  );
+  if (!valid) {
+    throw new HttpError(401, "Invalid Razorpay payment signature.");
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const fresh = await tx.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: {
+        items: true,
+        timeline: { orderBy: { at: "asc" } }
+      }
+    });
+
+    if (fresh.paymentStatus === "paid") {
+      return fresh;
+    }
+
+    const saved = await tx.order.update({
+      where: { id: order.id },
+      data: {
+        paymentStatus: "paid",
+        razorpayPaymentId: input.razorpay_payment_id,
+        timeline: {
+          create: {
+            status: fresh.status,
+            note: "Payment verified via Razorpay",
+            by: "system"
+          }
+        }
+      },
+      include: {
+        items: true,
+        timeline: { orderBy: { at: "asc" } }
+      }
+    });
+    return saved;
+  });
+
+  return {
+    ok: true,
+    order: serializeOrder(updated, { includeAdminNotes: false })
+  };
 }
 
 export async function handleRazorpayWebhook(
