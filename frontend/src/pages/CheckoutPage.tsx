@@ -9,9 +9,11 @@ import {
   cancelOrderByCustomer,
   completeRazorpayPaymentForOrder,
   createOrder,
+  deleteMyAddressRequest,
   getRazorpayConfig,
   getUserById,
   normalizeMobileDigits,
+  updateMyAddressRequest,
   validateCouponCode
 } from "../lib/db";
 import { RazorpayDismissedError } from "../lib/razorpay";
@@ -29,6 +31,9 @@ export function CheckoutPage() {
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>("new");
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [savingAddressEdit, setSavingAddressEdit] = useState(false);
+  const [deletingAddressId, setDeletingAddressId] = useState<string | null>(null);
 
   // New address form fields
   const [fullName, setFullName] = useState(user?.name || "");
@@ -133,9 +138,10 @@ export function CheckoutPage() {
   const total = Math.max(0, subtotal - discount + shipping);
 
   const isNewAddress = selectedAddressId === "new";
+  const isAddressFormVisible = isNewAddress || editingAddressId !== null;
 
   const getAddressErrors = () => {
-    if (!isNewAddress) return {};
+    if (!isAddressFormVisible) return {};
     return {
       fullName: !fullName.trim() ? "Full name is required." : null,
       mobile:
@@ -152,6 +158,94 @@ export function CheckoutPage() {
   };
 
   const addrErrors = addrSubmitted ? getAddressErrors() : {};
+
+  const populateAddressForm = (addr: Address) => {
+    setFullName(addr.fullName);
+    setMobile(addr.mobile);
+    setLine1(addr.line1);
+    setLine2(addr.line2 || "");
+    setCity(addr.city);
+    setStateName(addr.state);
+    setPincode(addr.pincode);
+  };
+
+  const handleEditAddress = (addr: Address) => {
+    setSelectedAddressId(addr.id);
+    setEditingAddressId(addr.id);
+    setAddrSubmitted(false);
+    setSubmitError(null);
+    populateAddressForm(addr);
+  };
+
+  const handleCancelAddressEdit = () => {
+    setEditingAddressId(null);
+    setAddrSubmitted(false);
+  };
+
+  const handleSaveAddressEdit = async () => {
+    if (!editingAddressId) return;
+    setAddrSubmitted(true);
+    setSubmitError(null);
+    const errs = getAddressErrors();
+    if (Object.values(errs).some(Boolean)) {
+      return;
+    }
+
+    setSavingAddressEdit(true);
+    try {
+      const normMobile = normalizeMobileDigits(mobile)!;
+      const updated = await updateMyAddressRequest(editingAddressId, {
+        fullName: fullName.trim(),
+        mobile: normMobile,
+        line1: line1.trim(),
+        line2: line2.trim() || undefined,
+        city: city.trim(),
+        state: stateName.trim(),
+        pincode: pincode.trim()
+      });
+      const record = await getUserById(user.id);
+      setSavedAddresses(record?.addresses || []);
+      setEditingAddressId(null);
+      setSelectedAddressId(updated.id);
+      setAddrSubmitted(false);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Could not update the address."
+      );
+    } finally {
+      setSavingAddressEdit(false);
+    }
+  };
+
+  const handleDeleteAddress = async (addr: Address) => {
+    if (!window.confirm(`Remove ${addr.fullName}'s address?`)) return;
+
+    setDeletingAddressId(addr.id);
+    setSubmitError(null);
+    try {
+      await deleteMyAddressRequest(addr.id);
+      const record = await getUserById(user.id);
+      const remainingAddresses = record?.addresses || [];
+      setSavedAddresses(remainingAddresses);
+
+      if (editingAddressId === addr.id) {
+        setEditingAddressId(null);
+        setAddrSubmitted(false);
+      }
+
+      if (selectedAddressId === addr.id) {
+        const nextAddress =
+          remainingAddresses.find((item) => item.isDefault) || remainingAddresses[0];
+        setSelectedAddressId(nextAddress?.id || "new");
+      }
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Could not remove the address."
+      );
+    } finally {
+      setDeletingAddressId(null);
+    }
+  };
 
   const handleApplyCoupon = async () => {
     setCouponError(null);
@@ -213,6 +307,34 @@ export function CheckoutPage() {
         pincode: pincode.trim(),
         isDefault: savedAddresses.length === 0
       };
+    } else if (editingAddressId) {
+      const errs = getAddressErrors();
+      if (Object.values(errs).some(Boolean)) {
+        if (errs.fullName) fullNameRef.current?.focus();
+        else if (errs.mobile) mobileRef.current?.focus();
+        else if (errs.line1) line1Ref.current?.focus();
+        else if (errs.city) cityRef.current?.focus();
+        else if (errs.stateName) stateRef.current?.focus();
+        else if (errs.pincode) pincodeRef.current?.focus();
+        return;
+      }
+      try {
+        chosenAddress = await updateMyAddressRequest(editingAddressId, {
+          fullName: fullName.trim(),
+          mobile: normalizeMobileDigits(mobile)!,
+          line1: line1.trim(),
+          line2: line2.trim() || undefined,
+          city: city.trim(),
+          state: stateName.trim(),
+          pincode: pincode.trim()
+        });
+        setEditingAddressId(null);
+      } catch (err) {
+        setSubmitError(
+          err instanceof Error ? err.message : "Could not update the address."
+        );
+        return;
+      }
     } else {
       chosenAddress = savedAddresses.find((a) => a.id === selectedAddressId);
       if (!chosenAddress) {
@@ -308,9 +430,10 @@ export function CheckoutPage() {
               {savedAddresses.length > 0 && (
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelectedAddressId(isNewAddress ? savedAddresses[0].id : "new")
-                  }
+                  onClick={() => {
+                    setEditingAddressId(null);
+                    setSelectedAddressId(isNewAddress ? savedAddresses[0].id : "new");
+                  }}
                   className="text-xs text-rust underline underline-offset-4 cursor-pointer"
                 >
                   {isNewAddress ? "Use Saved Address" : "+ Add New Address"}
@@ -321,42 +444,64 @@ export function CheckoutPage() {
             {!loadingProfile && savedAddresses.length > 0 && (
               <div className="space-y-2.5">
                 {savedAddresses.map((addr) => (
-                  <label
+                  <div
                     key={addr.id}
-                    className={`flex items-start gap-3 p-3.5 rounded border cursor-pointer transition-colors ${
+                    className={`flex items-start gap-3 p-3.5 rounded border transition-colors ${
                       selectedAddressId === addr.id
                         ? "border-ink bg-newsprintWarm/70"
                         : "border-ruleLine hover:border-ink/50"
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="savedAddress"
-                      checked={selectedAddressId === addr.id}
-                      onChange={() => setSelectedAddressId(addr.id)}
-                      className="mt-0.5 accent-[#B54A1C]"
-                    />
-                    <div className="text-xs space-y-0.5">
-                      <p className="font-semibold text-ink">
-                        {addr.fullName}{" "}
-                        <span className="font-normal text-inkMuted">
-                          &bull; +91 {addr.mobile}
-                        </span>
-                      </p>
-                      <p className="text-inkMuted">
-                        {addr.line1}
-                        {addr.line2 ? `, ${addr.line2}` : ""}
-                      </p>
-                      <p className="text-inkMuted">
-                        {addr.city}, {addr.state} &ndash; {addr.pincode}
-                      </p>
+                    <label className="flex flex-1 items-start gap-3 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="savedAddress"
+                        checked={selectedAddressId === addr.id}
+                        onChange={() => {
+                          setEditingAddressId(null);
+                          setSelectedAddressId(addr.id);
+                        }}
+                        className="mt-0.5 accent-[#B54A1C]"
+                      />
+                      <div className="text-xs space-y-0.5">
+                        <p className="font-semibold text-ink">
+                          {addr.fullName}{" "}
+                          <span className="font-normal text-inkMuted">
+                            &bull; +91 {addr.mobile}
+                          </span>
+                        </p>
+                        <p className="text-inkMuted">
+                          {addr.line1}
+                          {addr.line2 ? `, ${addr.line2}` : ""}
+                        </p>
+                        <p className="text-inkMuted">
+                          {addr.city}, {addr.state} &ndash; {addr.pincode}
+                        </p>
+                      </div>
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleEditAddress(addr)}
+                        className="text-xs text-rust underline underline-offset-4 cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAddress(addr)}
+                        disabled={deletingAddressId === addr.id}
+                        className="text-xs text-[#8A3912] underline underline-offset-4 disabled:opacity-60 cursor-pointer"
+                      >
+                        {deletingAddressId === addr.id ? "Removing..." : "Delete"}
+                      </button>
                     </div>
-                  </label>
+                  </div>
                 ))}
               </div>
             )}
 
-            {isNewAddress && (
+            {isAddressFormVisible && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div>
                   <label htmlFor="chk-fullname" className="block text-xs font-medium text-ink mb-1.5">
@@ -479,6 +624,25 @@ export function CheckoutPage() {
                     <p className="mt-1 text-xs text-[#8A3912]">{addrErrors.pincode}</p>
                   )}
                 </div>
+                {editingAddressId && (
+                  <div className="sm:col-span-2 flex items-center justify-end gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleCancelAddressEdit}
+                      className="px-4 py-2 rounded border border-ruleLine text-xs text-ink hover:border-ink cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveAddressEdit}
+                      disabled={savingAddressEdit}
+                      className="px-4 py-2 rounded bg-ink text-newsprint text-xs font-medium disabled:opacity-60 cursor-pointer"
+                    >
+                      {savingAddressEdit ? "Saving..." : "Save Address"}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

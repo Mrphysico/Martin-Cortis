@@ -165,11 +165,33 @@ export function MyOrdersPage() {
                       +{order.items.length - 4} more
                     </span>
                   )}
-                  <div className="ml-2 text-xs text-inkMuted">
-                    {order.items.reduce((s, i) => s + i.qty, 0)} item(s)
-                    {order.courier && order.trackingNumber
-                      ? ` • ${order.courier}: ${order.trackingNumber}`
-                      : ""}
+                  <div className="ml-2 min-w-0 text-xs">
+                    <div className="space-y-0.5">
+                      {order.items.slice(0, 3).map((item, idx) => (
+                        <p
+                          key={`${item.productId}-${idx}`}
+                          className="font-medium text-ink truncate max-w-[320px]"
+                        >
+                          {item.title}
+                          <span className="font-normal text-inkMuted">
+                            {" "}({item.qty})
+                          </span>
+                        </p>
+                      ))}
+                    </div>
+                    {order.items.length > 3 && (
+                      <p className="mt-0.5 text-inkMuted">
+                        +{order.items.length - 3} more
+                      </p>
+                    )}
+                    <p className="mt-1 text-inkMuted">
+                      {order.items.reduce((s, i) => s + i.qty, 0) === 1
+                        ? "1 item"
+                        : `${order.items.reduce((s, i) => s + i.qty, 0)} items`}
+                      {order.courier && order.trackingNumber
+                        ? ` • ${order.courier}: ${order.trackingNumber}`
+                        : ""}
+                    </p>
                   </div>
                 </div>
                 <span className="text-xs text-rust font-medium">
