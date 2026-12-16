@@ -43,6 +43,9 @@ export function TrackOrderPage() {
       } else {
         setResult(found);
       }
+    } catch (err) {
+      setResult(null);
+      setError(err instanceof Error ? err.message : "Could not look up order.");
     } finally {
       setLoading(false);
     }

@@ -6,6 +6,7 @@ import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
 import {
   createOrder,
+  createRazorpayOrder,
   getUserById,
   normalizeMobileDigits,
   validateCouponCode
@@ -238,6 +239,10 @@ export function CheckoutPage() {
         couponCode: appliedCoupon?.coupon.code,
         saveAddress: isNewAddress
       });
+
+      if (paymentMethod !== "COD") {
+        await createRazorpayOrder(order.id).catch(() => undefined);
+      }
 
       clearBag();
       await refreshProducts();

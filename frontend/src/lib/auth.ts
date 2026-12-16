@@ -1,19 +1,11 @@
-// Front-end demo authentication module backed by src/lib/db/users.ts.
-// Demo only: must be replaced by a real backend authentication API in production.
-
 import {
-  createUserRecord,
-  ensureSeeded,
-  findUserByIdentifier,
-  normalizeMobileDigits,
-  readUsersSync,
-  sha256Hex,
-  simulateLatency,
-  STORAGE_KEYS,
-  writeStorageStrict
-} from "./db";
-import { removeStorage, readStorage } from "./db/storage";
-import type { AuthSession, User } from "../types";
+  apiFetch,
+  refreshAuthSession,
+  setAuthTokenAndSession
+} from "./api";
+import { normalizeMobileDigits, STORAGE_KEYS } from "./db";
+import { readStorage } from "./db/storage";
+import type { AuthSession } from "../types";
 
 export type { AuthSession as AuthUser };
 
@@ -57,29 +49,10 @@ export function validatePassword(value: string): string | null {
   return null;
 }
 
-function toSessionUser(record: User): AuthSession {
-  return {
-    id: record.id,
-    name: record.name,
-    email: record.email,
-    mobile: record.mobile,
-    role: record.role
-  };
-}
-
 export function getStoredSession(): AuthSession | null {
   const parsed = readStorage<Partial<AuthSession> | null>(STORAGE_KEYS.SESSION, null);
   if (!parsed || typeof parsed.id !== "string" || typeof parsed.name !== "string") {
     return null;
-  }
-  const users = readUsersSync();
-  const matched = users.find((u) => u.id === parsed.id);
-  if (matched) {
-    if (matched.blocked) {
-      removeStorage(STORAGE_KEYS.SESSION);
-      return null;
-    }
-    return toSessionUser(matched);
   }
   return {
     id: parsed.id,
@@ -90,107 +63,62 @@ export function getStoredSession(): AuthSession | null {
   };
 }
 
-export async function loginRequest(payload: LoginPayload): Promise<AuthSession> {
-  await ensureSeeded();
-  await simulateLatency(350);
-
-  const matched = await findUserByIdentifier(payload.identifier);
-  if (!matched) {
-    throw new Error("Incorrect email/mobile or password.");
-  }
-
-  if (matched.blocked) {
-    throw new Error("Your account has been suspended. Contact support.");
-  }
-
-  const candidateHash = await sha256Hex(payload.password);
-  if (candidateHash !== matched.passwordHash) {
-    throw new Error("Incorrect email/mobile or password.");
-  }
-
-  const sessionUser = toSessionUser(matched);
-  writeStorageStrict(STORAGE_KEYS.SESSION, sessionUser);
-  return sessionUser;
+export async function restoreSession(): Promise<AuthSession | null> {
+  return refreshAuthSession();
 }
 
-export async function otpLoginRequest(identifier: string): Promise<AuthSession> {
-  await ensureSeeded();
-  await simulateLatency(350);
-
-  const matched = await findUserByIdentifier(identifier);
-  if (matched) {
-    if (matched.blocked) {
-      throw new Error("Your account has been suspended. Contact support.");
+export async function loginRequest(payload: LoginPayload): Promise<AuthSession> {
+  const data = await apiFetch<{ user: AuthSession; accessToken: string }>(
+    "/api/auth/login",
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
     }
-    const sessionUser = toSessionUser(matched);
-    writeStorageStrict(STORAGE_KEYS.SESSION, sessionUser);
-    return sessionUser;
-  }
+  );
+  setAuthTokenAndSession(data.accessToken, data.user);
+  return data.user;
+}
 
-  const trimmed = identifier.trim();
-  const mobile = normalizeIndianMobile(trimmed) || "";
-  const email = isValidEmail(trimmed) ? trimmed.toLowerCase() : "";
-  const passwordHash = await sha256Hex(`otp-${Date.now()}-${Math.random()}`);
-  const created: User = {
-    id: `user-${Date.now()}`,
-    name: email ? email.split("@")[0] : "Member",
-    email,
-    mobile,
-    passwordHash,
-    role: "customer",
-    blocked: false,
-    createdAt: new Date().toISOString(),
-    addresses: []
-  };
+export async function requestOtpCode(
+  identifier: string
+): Promise<{ ok: boolean; channel: string; expiresInSeconds: number }> {
+  return apiFetch("/api/auth/otp/request", {
+    method: "POST",
+    body: JSON.stringify({ identifier })
+  });
+}
 
-  await createUserRecord(created);
-  const sessionUser = toSessionUser(created);
-  writeStorageStrict(STORAGE_KEYS.SESSION, sessionUser);
-  return sessionUser;
+export async function otpLoginRequest(
+  identifier: string,
+  code = ""
+): Promise<AuthSession> {
+  const data = await apiFetch<{ user: AuthSession; accessToken: string }>(
+    "/api/auth/otp/verify",
+    {
+      method: "POST",
+      body: JSON.stringify({ identifier, code })
+    }
+  );
+  setAuthTokenAndSession(data.accessToken, data.user);
+  return data.user;
 }
 
 export async function signupRequest(payload: SignupPayload): Promise<AuthSession> {
-  await ensureSeeded();
-  await simulateLatency(350);
-
-  const users = readUsersSync();
-  const normalizedEmail = payload.email.trim().toLowerCase();
-  const normalizedMobile = normalizeIndianMobile(payload.mobile);
-  if (!normalizedMobile) {
-    throw new Error("Enter a valid 10-digit Indian mobile number.");
-  }
-
-  const duplicate = users.some(
-    (u) =>
-      (u.email && u.email.toLowerCase() === normalizedEmail) ||
-      (u.mobile && u.mobile === normalizedMobile)
+  const data = await apiFetch<{ user: AuthSession; accessToken: string }>(
+    "/api/auth/signup",
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }
   );
-  if (duplicate) {
-    throw new Error("An account with this email or mobile number already exists.");
-  }
-
-  const passwordHash = await sha256Hex(payload.password);
-  const newUser: User = {
-    id:
-      typeof window.crypto.randomUUID === "function"
-        ? window.crypto.randomUUID()
-        : `user-${Date.now()}`,
-    name: payload.name.trim(),
-    email: normalizedEmail,
-    mobile: normalizedMobile,
-    passwordHash,
-    role: "customer",
-    blocked: false,
-    createdAt: new Date().toISOString(),
-    addresses: []
-  };
-
-  await createUserRecord(newUser);
-  const sessionUser = toSessionUser(newUser);
-  writeStorageStrict(STORAGE_KEYS.SESSION, sessionUser);
-  return sessionUser;
+  setAuthTokenAndSession(data.accessToken, data.user);
+  return data.user;
 }
 
 export function logoutRequest(): void {
-  removeStorage(STORAGE_KEYS.SESSION);
+  setAuthTokenAndSession(null, null);
+  void fetch("/api/auth/logout", {
+    method: "POST",
+    credentials: "include"
+  }).catch(() => undefined);
 }

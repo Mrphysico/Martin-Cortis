@@ -135,8 +135,8 @@ function AdminLayout({ children }: { children: ReactNode }) {
         </div>
         <div className="admin-content mx-auto max-w-[1500px] p-4 sm:p-6 lg:p-8 print:max-w-none print:p-0">
           <div className="admin-banner mb-5 flex flex-wrap items-center justify-between gap-3 rounded border border-[#DFC09C] bg-[#F7EAD9] px-4 py-3 text-xs text-[#8A3912] print:hidden">
-            <span>Demo mode: data is saved only in this browser</span>
-            <Link to="/admin/settings#danger-zone" className="font-semibold underline">Reset demo data</Link>
+            <span>Connected to backend database: changes are saved to PostgreSQL</span>
+            <Link to="/admin/settings#danger-zone" className="font-semibold underline">Export data</Link>
           </div>
           {children}
         </div>

@@ -11,17 +11,20 @@ import {
   loginRequest,
   logoutRequest,
   otpLoginRequest,
+  requestOtpCode,
+  restoreSession,
   signupRequest,
   type LoginPayload,
   type SignupPayload
 } from "../lib/auth";
-import { DB_CHANGE_EVENT, ensureSeeded, STORAGE_KEYS } from "../lib/db";
+import { DB_CHANGE_EVENT, STORAGE_KEYS } from "../lib/db";
 import type { AuthSession } from "../types";
 
 interface AuthContextValue {
   user: AuthSession | null;
   login: (payload: LoginPayload) => Promise<AuthSession>;
-  loginWithOtp: (identifier: string) => Promise<AuthSession>;
+  requestOtp: (identifier: string) => Promise<void>;
+  loginWithOtp: (identifier: string, code: string) => Promise<AuthSession>;
   signup: (payload: SignupPayload) => Promise<AuthSession>;
   logout: () => void;
   refreshSession: () => void;
@@ -38,9 +41,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    ensureSeeded().then(() => {
+    restoreSession().then((session) => {
       if (active) {
-        setUser(getStoredSession());
+        setUser(session);
       }
     });
 
@@ -81,8 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return session;
   }, []);
 
-  const loginWithOtp = useCallback(async (identifier: string) => {
-    const session = await otpLoginRequest(identifier);
+  const requestOtp = useCallback(async (identifier: string) => {
+    await requestOtpCode(identifier);
+  }, []);
+
+  const loginWithOtp = useCallback(async (identifier: string, code: string) => {
+    const session = await otpLoginRequest(identifier, code);
     setUser(session);
     return session;
   }, []);
@@ -100,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, login, loginWithOtp, signup, logout, refreshSession }}
+      value={{ user, login, requestOtp, loginWithOtp, signup, logout, refreshSession }}
     >
       {children}
     </AuthContext.Provider>

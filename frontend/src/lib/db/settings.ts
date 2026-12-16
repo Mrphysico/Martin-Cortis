@@ -1,62 +1,31 @@
 import type { AdminActor, Settings } from "../../types";
-import { recordActivitySync } from "./activity";
-import { DEFAULT_SETTINGS, ensureSeeded } from "./seed";
-import { readStorage, simulateLatency, STORAGE_KEYS, writeStorageStrict } from "./storage";
+import { apiFetch } from "../api";
+import { DEFAULT_SETTINGS } from "./seed";
+import { notifyDbChange, STORAGE_KEYS } from "./storage";
+
+let settingsCache: Settings = { ...DEFAULT_SETTINGS };
 
 export async function getSettings(): Promise<Settings> {
-  await ensureSeeded();
-  await simulateLatency(150);
-  const stored = readStorage<Settings | null>(STORAGE_KEYS.SETTINGS, null);
-  if (!stored || typeof stored.freeShippingThreshold !== "number") {
-    return { ...DEFAULT_SETTINGS };
-  }
-  return { ...DEFAULT_SETTINGS, ...stored };
+  const next = await apiFetch<Settings>("/api/settings");
+  settingsCache = { ...DEFAULT_SETTINGS, ...next };
+  return settingsCache;
 }
 
 export function getSettingsSync(): Settings {
-  const stored = readStorage<Settings | null>(STORAGE_KEYS.SETTINGS, null);
-  if (!stored || typeof stored.freeShippingThreshold !== "number") {
-    return { ...DEFAULT_SETTINGS };
-  }
-  return { ...DEFAULT_SETTINGS, ...stored };
+  return settingsCache;
 }
 
 export async function updateSettings(
   patch: Partial<Settings>,
-  actor: AdminActor
+  _actor: AdminActor
 ): Promise<Settings> {
-  await ensureSeeded();
-  await simulateLatency(180);
-
-  const current = getSettingsSync();
-  const next: Settings = {
-    ...current,
-    ...patch,
-    storeName: (patch.storeName ?? current.storeName).trim() || "MARTIN CORTIS",
-    freeShippingThreshold: Math.max(
-      0,
-      Math.round(Number(patch.freeShippingThreshold ?? current.freeShippingThreshold))
-    ),
-    shippingFee: Math.max(0, Math.round(Number(patch.shippingFee ?? current.shippingFee))),
-    lowStockThreshold: Math.max(
-      1,
-      Math.round(Number(patch.lowStockThreshold ?? current.lowStockThreshold))
-    ),
-    supportEmail: (patch.supportEmail ?? current.supportEmail).trim(),
-    supportPhone: (patch.supportPhone ?? current.supportPhone).trim(),
-    announcement:
-      patch.announcement !== undefined
-        ? patch.announcement.trim() || undefined
-        : current.announcement
-  };
-
-  writeStorageStrict(STORAGE_KEYS.SETTINGS, next);
-  recordActivitySync(
-    actor,
-    "Updated store settings",
-    "settings",
-    "store-settings",
-    `Free shipping >= ₹${next.freeShippingThreshold}, fee ₹${next.shippingFee}`
-  );
-  return next;
+  void _actor;
+  const next = await apiFetch<Settings>("/api/admin/settings", {
+    method: "PATCH",
+    auth: true,
+    body: JSON.stringify(patch)
+  });
+  settingsCache = { ...DEFAULT_SETTINGS, ...next };
+  notifyDbChange(STORAGE_KEYS.SETTINGS);
+  return settingsCache;
 }

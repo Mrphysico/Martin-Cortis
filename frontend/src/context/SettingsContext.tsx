@@ -9,7 +9,6 @@ import {
 import {
   DB_CHANGE_EVENT,
   DEFAULT_SETTINGS,
-  ensureSeeded,
   getSettings,
   getSettingsSync,
   STORAGE_KEYS
@@ -42,10 +41,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    ensureSeeded().then(() => {
-      if (!active) return;
-      setSettings(getSettingsSync());
-    });
+    getSettings()
+      .then((next) => {
+        if (!active) return;
+        setSettings(next);
+      })
+      .catch(() => undefined);
 
     const handleStorage = (e: StorageEvent) => {
       if (

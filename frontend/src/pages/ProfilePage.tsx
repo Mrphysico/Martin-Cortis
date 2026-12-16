@@ -3,12 +3,14 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { validatePassword } from "../lib/auth";
 import {
+  createMyAddressRequest,
+  deleteMyAddressRequest,
   getUserById,
   normalizeMobileDigits,
-  sha256Hex,
+  updateMyAddressRequest,
   updateUserProfile
 } from "../lib/db";
-import type { Address, User } from "../types";
+import type { User } from "../types";
 
 export function ProfilePage() {
   const { user, refreshSession } = useAuth();
@@ -103,45 +105,42 @@ export function ProfilePage() {
     }
 
     const currentAddresses = record?.addresses || [];
-    const newAddr: Address = {
-      id: `addr-${Date.now()}`,
-      fullName: addrName.trim(),
-      mobile: normMob,
-      line1: addrLine1.trim(),
-      line2: addrLine2.trim() || undefined,
-      city: addrCity.trim(),
-      state: addrState.trim(),
-      pincode: addrPincode.trim(),
-      isDefault: currentAddresses.length === 0
-    };
-
-    const updated = await updateUserProfile(user.id, {
-      addresses: [...currentAddresses, newAddr]
-    });
-    setRecord(updated);
-    setAddrLine1("");
-    setAddrLine2("");
-    setAddrCity("");
-    setAddrState("");
-    setAddrPincode("");
-    setShowAddrForm(false);
+    try {
+      await createMyAddressRequest({
+        fullName: addrName.trim(),
+        mobile: normMob,
+        line1: addrLine1.trim(),
+        line2: addrLine2.trim() || undefined,
+        city: addrCity.trim(),
+        state: addrState.trim(),
+        pincode: addrPincode.trim(),
+        isDefault: currentAddresses.length === 0
+      });
+      const updated = await getUserById(user.id);
+      if (updated) setRecord(updated);
+      setAddrLine1("");
+      setAddrLine2("");
+      setAddrCity("");
+      setAddrState("");
+      setAddrPincode("");
+      setShowAddrForm(false);
+    } catch (err) {
+      setAddrErr(err instanceof Error ? err.message : "Could not save address.");
+    }
   };
 
   const handleSetDefaultAddress = async (id: string) => {
     if (!record) return;
-    const next = record.addresses.map((a) => ({ ...a, isDefault: a.id === id }));
-    const updated = await updateUserProfile(user.id, { addresses: next });
-    setRecord(updated);
+    await updateMyAddressRequest(id, { isDefault: true });
+    const updated = await getUserById(user.id);
+    if (updated) setRecord(updated);
   };
 
   const handleDeleteAddress = async (id: string) => {
     if (!record) return;
-    const filtered = record.addresses.filter((a) => a.id !== id);
-    if (filtered.length > 0 && !filtered.some((a) => a.isDefault)) {
-      filtered[0] = { ...filtered[0], isDefault: true };
-    }
-    const updated = await updateUserProfile(user.id, { addresses: filtered });
-    setRecord(updated);
+    await deleteMyAddressRequest(id);
+    const updated = await getUserById(user.id);
+    if (updated) setRecord(updated);
   };
 
   const handleChangePassword = async (e: FormEvent<HTMLFormElement>) => {
@@ -149,12 +148,9 @@ export function ProfilePage() {
     setPwErr(null);
     setPwMsg(null);
 
-    if (record?.passwordHash) {
-      const currentHash = await sha256Hex(currentPassword);
-      if (currentHash !== record.passwordHash) {
-        setPwErr("Current password is incorrect.");
-        return;
-      }
+    if (!currentPassword) {
+      setPwErr("Enter your current password.");
+      return;
     }
 
     const pwValidation = validatePassword(newPassword);
@@ -169,7 +165,10 @@ export function ProfilePage() {
 
     setSavingPw(true);
     try {
-      const updated = await updateUserProfile(user.id, { password: newPassword });
+      const updated = await updateUserProfile(user.id, {
+        currentPassword,
+        password: newPassword
+      });
       setRecord(updated);
       setCurrentPassword("");
       setNewPassword("");

@@ -9,7 +9,6 @@ import {
 } from "react";
 import {
   DB_CHANGE_EVENT,
-  ensureSeeded,
   listProducts,
   readProductsSync,
   STORAGE_KEYS
@@ -37,11 +36,15 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    ensureSeeded().then(() => {
-      if (!active) return;
-      setProducts(readProductsSync());
-      setLoading(false);
-    });
+    listProducts()
+      .then((items) => {
+        if (!active) return;
+        setProducts(items);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      });
 
     const handleStorage = (e: StorageEvent) => {
       if (

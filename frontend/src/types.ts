@@ -23,7 +23,7 @@ export interface User {
   name: string;
   email: string;
   mobile: string;
-  passwordHash: string;
+  passwordHash?: string;
   role: Role;
   blocked: boolean;
   createdAt: string;

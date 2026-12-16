@@ -24,7 +24,7 @@ function resolveRedirectTarget(state: LocationState | null): string {
 }
 
 export function LoginPage() {
-  const { user, login, loginWithOtp } = useAuth();
+  const { user, login, requestOtp, loginWithOtp } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -111,7 +111,7 @@ export function LoginPage() {
     }
   };
 
-  const handleOpenOtp = () => {
+  const handleOpenOtp = async () => {
     setFormError(null);
     setResetMessage(null);
     setIdentifierTouched(true);
@@ -120,8 +120,18 @@ export function LoginPage() {
       identifierRef.current?.focus();
       return;
     }
-    setOtpVisible(true);
-    window.setTimeout(() => otpRef.current?.focus(), 0);
+    setIsSubmitting(true);
+    try {
+      await requestOtp(identifier);
+      setOtpVisible(true);
+      window.setTimeout(() => otpRef.current?.focus(), 0);
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Could not send verification code."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleVerifyOtp = async () => {
@@ -140,7 +150,7 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      const session = await loginWithOtp(identifier);
+      const session = await loginWithOtp(identifier, otpCode.trim());
       redirectAfterAuth(session);
     } catch (err) {
       setFormError(
