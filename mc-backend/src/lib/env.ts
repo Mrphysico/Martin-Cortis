@@ -15,6 +15,10 @@ const EnvSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true"),
+  AUTO_SEED_ON_EMPTY: z
+    .string()
+    .optional()
+    .transform((v) => v !== "false"),
   RAZORPAY_KEY_ID: z.string().optional().default(""),
   RAZORPAY_KEY_SECRET: z.string().optional().default(""),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(""),
