@@ -23,7 +23,7 @@ export function CustomerOrderDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const { user } = useAuth();
   const { settings } = useSettings();
-  const { refreshProducts } = useProducts();
+  const { products, refreshProducts } = useProducts();
 
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
@@ -269,27 +269,34 @@ export function CustomerOrderDetailPage() {
               Items ({order.items.reduce((s, i) => s + i.qty, 0)})
             </h2>
             <div className="divide-y divide-ruleLine">
-              {order.items.map((item, idx) => (
-                <div key={`${item.productId}-${idx}`} className="py-4 flex items-center gap-4">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    className="w-16 h-20 object-cover rounded border border-ruleLine bg-newsprintWarm shrink-0"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-serif text-lg text-ink truncate">{item.title}</h3>
-                    <p className="text-xs text-inkMuted">
-                      Waist: {item.size}" &bull; Qty: {item.qty}
-                    </p>
-                    <p className="text-xs text-inkMuted mt-0.5">
-                      {formatINR(item.price)} each
-                    </p>
+              {order.items.map((item, idx) => {
+                const productTitle =
+                  products.find((product) => product.id === item.productId)?.title?.trim() ||
+                  item.title?.trim() ||
+                  "Product";
+
+                return (
+                  <div key={`${item.productId}-${idx}`} className="py-4 flex items-center gap-4">
+                    <img
+                      src={item.image}
+                      alt={productTitle}
+                      className="w-16 h-20 object-cover rounded border border-ruleLine bg-newsprintWarm shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-serif text-lg text-ink truncate">{productTitle}</h3>
+                      <p className="text-xs text-inkMuted">
+                        Waist: {item.size}" &bull; Qty: {item.qty}
+                      </p>
+                      <p className="text-xs text-inkMuted mt-0.5">
+                        {formatINR(item.price)} each
+                      </p>
+                    </div>
+                    <span className="text-sm font-semibold text-ink">
+                      {formatINR(item.price * item.qty)}
+                    </span>
                   </div>
-                  <span className="text-sm font-semibold text-ink">
-                    {formatINR(item.price * item.qty)}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 

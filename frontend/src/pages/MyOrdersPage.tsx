@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { useAuth } from "../context/AuthContext";
+import { useProducts } from "../context/ProductsContext";
 import { DB_CHANGE_EVENT, listOrdersByUserId, STORAGE_KEYS } from "../lib/db";
 import { formatDateTimeIN, formatINR } from "../lib/format";
 import type { Order } from "../types";
@@ -10,6 +11,7 @@ type OrderTab = "all" | "active" | "delivered" | "cancelled";
 
 export function MyOrdersPage() {
   const { user } = useAuth();
+  const { products } = useProducts();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<OrderTab>("all");
@@ -167,17 +169,23 @@ export function MyOrdersPage() {
                   )}
                   <div className="ml-2 min-w-0 text-xs">
                     <div className="space-y-0.5">
-                      {order.items.slice(0, 3).map((item, idx) => (
-                        <p
-                          key={`${item.productId}-${idx}`}
-                          className="font-medium text-ink truncate max-w-[320px]"
-                        >
-                          {item.title}
-                          <span className="font-normal text-inkMuted">
-                            {" "}({item.qty})
-                          </span>
-                        </p>
-                      ))}
+                      {order.items.slice(0, 3).map((item, idx) => {
+                        const productTitle =
+                          products.find((product) => product.id === item.productId)?.title?.trim() ||
+                          item.title?.trim() ||
+                          "Product";
+                        return (
+                          <p
+                            key={`${item.productId}-${idx}`}
+                            className="font-medium text-ink truncate max-w-[320px]"
+                          >
+                            {productTitle}
+                            <span className="font-normal text-inkMuted">
+                              {" "}({item.qty})
+                            </span>
+                          </p>
+                        );
+                      })}
                     </div>
                     {order.items.length > 3 && (
                       <p className="mt-0.5 text-inkMuted">

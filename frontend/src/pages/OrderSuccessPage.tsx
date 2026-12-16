@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useProducts } from "../context/ProductsContext";
 import { getOrderById } from "../lib/db";
 import { formatDateTimeIN, formatINR } from "../lib/format";
 import type { Order } from "../types";
@@ -9,6 +10,7 @@ import { NotFoundPage } from "./NotFoundPage";
 export function OrderSuccessPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const { user } = useAuth();
+  const { products } = useProducts();
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
 
   useEffect(() => {
@@ -58,24 +60,30 @@ export function OrderSuccessPage() {
         </div>
 
         <div className="space-y-3 divide-y divide-ruleLine">
-          {order.items.map((item, idx) => (
-            <div key={`${item.productId}-${idx}`} className="pt-3 first:pt-0 flex items-center gap-3">
-              <img
-                src={item.image}
-                alt={item.title}
-                className="w-12 h-16 object-cover rounded border border-ruleLine bg-newsprintWarm"
-              />
-              <div className="flex-1 min-w-0">
-                <p className="font-serif text-base text-ink truncate">{item.title}</p>
-                <p className="text-xs text-inkMuted">
-                  Waist {item.size}" &times; {item.qty}
-                </p>
+          {order.items.map((item, idx) => {
+            const productTitle =
+              products.find((product) => product.id === item.productId)?.title?.trim() ||
+              item.title?.trim() ||
+              "Product";
+            return (
+              <div key={`${item.productId}-${idx}`} className="pt-3 first:pt-0 flex items-center gap-3">
+                <img
+                  src={item.image}
+                  alt={productTitle}
+                  className="w-12 h-16 object-cover rounded border border-ruleLine bg-newsprintWarm"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="font-serif text-base text-ink truncate">{productTitle}</p>
+                  <p className="text-xs text-inkMuted">
+                    Waist {item.size}" &times; {item.qty}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-ink">
+                  {formatINR(item.price * item.qty)}
+                </span>
               </div>
-              <span className="text-xs font-semibold text-ink">
-                {formatINR(item.price * item.qty)}
-              </span>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="p-4 rounded bg-newsprintWarm border border-ruleLine text-xs space-y-1.5">
