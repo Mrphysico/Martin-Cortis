@@ -1,0 +1,44 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().positive().default(4000),
+  DATABASE_URL: z.string().min(1),
+  CORS_ORIGIN: z.string().default("http://localhost:5173"),
+  JWT_ACCESS_SECRET: z.string().min(16).default("mc-dev-access-secret-change-in-production-32chars"),
+  JWT_REFRESH_SECRET: z.string().min(16).default("mc-dev-refresh-secret-change-in-production-32chars"),
+  OTP_HMAC_SECRET: z.string().min(16).default("mc-dev-otp-secret-change-in-production-32chars"),
+  ACCESS_TOKEN_TTL: z.string().default("15m"),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  COOKIE_SECURE: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
+  RAZORPAY_KEY_ID: z.string().optional().default(""),
+  RAZORPAY_KEY_SECRET: z.string().optional().default(""),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(""),
+  MSG91_AUTH_KEY: z.string().optional().default(""),
+  MSG91_TEMPLATE_ID: z.string().optional().default(""),
+  SES_FROM_EMAIL: z.string().optional().default(""),
+  AWS_REGION: z.string().optional().default("ap-south-1"),
+  CLOUDINARY_CLOUD_NAME: z.string().optional().default(""),
+  CLOUDINARY_API_KEY: z.string().optional().default(""),
+  CLOUDINARY_API_SECRET: z.string().optional().default(""),
+  S3_BUCKET: z.string().optional().default(""),
+  S3_REGION: z.string().optional().default("")
+});
+
+const parsed = EnvSchema.safeParse(process.env);
+if (!parsed.success) {
+  console.error("Invalid environment configuration:", parsed.error.issues);
+  process.exit(1);
+}
+
+export const env = parsed.data;
+
+export function getAllowedOrigins(): string[] {
+  return env.CORS_ORIGIN.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
