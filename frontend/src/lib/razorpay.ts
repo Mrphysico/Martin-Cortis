@@ -96,7 +96,6 @@ export async function openRazorpayCheckout(options: {
   customerEmail: string;
   customerMobile: string;
   preferredMethod?: "upi" | "card";
-  upiId?: string;
 }): Promise<RazorpaySuccessResponse> {
   const Razorpay = await loadRazorpayCheckout();
 
@@ -110,9 +109,6 @@ export async function openRazorpayCheckout(options: {
     };
     if (options.preferredMethod) {
       prefill.method = options.preferredMethod;
-    }
-    if (options.preferredMethod === "upi" && options.upiId?.trim()) {
-      prefill.vpa = options.upiId.trim();
     }
 
     const rzp = new Razorpay({

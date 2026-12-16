@@ -155,7 +155,6 @@ export async function completeRazorpayPaymentForOrder(options: {
   order: Order;
   storeName: string;
   preferredMethod?: "upi" | "card";
-  upiId?: string;
 }): Promise<{ mode: "live" | "mock"; order: Order }> {
   const rzpOrder = await createRazorpayOrder(options.order.id);
   if (rzpOrder.mode !== "live" || !rzpOrder.keyId) {
@@ -172,8 +171,7 @@ export async function completeRazorpayPaymentForOrder(options: {
     customerName: options.order.customerName,
     customerEmail: options.order.customerEmail,
     customerMobile: options.order.customerMobile,
-    preferredMethod: options.preferredMethod,
-    upiId: options.upiId
+    preferredMethod: options.preferredMethod
   });
 
   const verified = await verifyRazorpayPayment({

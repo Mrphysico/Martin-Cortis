@@ -43,8 +43,6 @@ export function CheckoutPage() {
   // Payment
   const [paymentMethod, setPaymentMethod] =
     useState<Order["paymentMethod"]>("UPI");
-  const [upiId, setUpiId] = useState("");
-  const [upiTouched, setUpiTouched] = useState(false);
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
 
   // Coupon
@@ -65,7 +63,6 @@ export function CheckoutPage() {
   const cityRef = useRef<HTMLInputElement>(null);
   const stateRef = useRef<HTMLInputElement>(null);
   const pincodeRef = useRef<HTMLInputElement>(null);
-  const upiRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.title = "Checkout — MARTIN CORTIS";
@@ -155,15 +152,6 @@ export function CheckoutPage() {
   };
 
   const addrErrors = addrSubmitted ? getAddressErrors() : {};
-  const trimmedUpi = upiId.trim();
-  const upiInvalid = Boolean(trimmedUpi) && !/^[^\s@]+@[^\s@]+$/.test(trimmedUpi);
-  const upiRequiredMissing = !razorpayEnabled && !trimmedUpi;
-  const upiError =
-    paymentMethod === "UPI" &&
-    (upiTouched || addrSubmitted) &&
-    (upiRequiredMissing || upiInvalid)
-      ? "Enter a valid UPI ID (for example name@upi)."
-      : null;
 
   const handleApplyCoupon = async () => {
     setCouponError(null);
@@ -233,15 +221,6 @@ export function CheckoutPage() {
       }
     }
 
-    if (
-      paymentMethod === "UPI" &&
-      ((!razorpayEnabled && !trimmedUpi) || upiInvalid)
-    ) {
-      setUpiTouched(true);
-      upiRef.current?.focus();
-      return;
-    }
-
     setPlacing(true);
     try {
       const order = await createOrder({
@@ -268,8 +247,7 @@ export function CheckoutPage() {
           await completeRazorpayPaymentForOrder({
             order,
             storeName: settings.storeName,
-            preferredMethod: paymentMethod === "UPI" ? "upi" : "card",
-            upiId: trimmedUpi || undefined
+            preferredMethod: paymentMethod === "UPI" ? "upi" : "card"
           });
         } catch (payErr) {
           await cancelOrderByCustomer(
@@ -525,25 +503,6 @@ export function CheckoutPage() {
                     : "UPI (Test Mode)"}
                 </span>
               </label>
-
-              {paymentMethod === "UPI" && (
-                <div className="pl-7 pb-1">
-                  <label htmlFor="chk-upi" className="block text-xs font-medium text-ink mb-1.5">
-                    {razorpayEnabled ? "UPI ID (optional — or scan QR in Razorpay)" : "UPI ID"}
-                  </label>
-                  <input
-                    ref={upiRef}
-                    id="chk-upi"
-                    type="text"
-                    value={upiId}
-                    onChange={(e) => setUpiId(e.target.value)}
-                    onBlur={() => setUpiTouched(true)}
-                    placeholder="yourname@upi"
-                    className="w-full sm:w-72 px-3.5 py-2.5 rounded bg-newsprintWarm/60 border border-ruleLine text-xs text-ink focus:outline-none focus:border-ink"
-                  />
-                  {upiError && <p className="mt-1 text-xs text-[#8A3912]">{upiError}</p>}
-                </div>
-              )}
 
               <label className="flex items-center gap-3 p-3 rounded border border-ruleLine cursor-pointer">
                 <input
