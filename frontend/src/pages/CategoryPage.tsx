@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   CATEGORY_LINKS,
@@ -18,6 +18,8 @@ import {
 import { GarmentCard } from "../components/GarmentCard";
 import { NotFoundPage } from "./NotFoundPage";
 
+const PAGE_SIZE = 8;
+
 export function CategoryPage() {
   const { pathname } = useLocation();
   const slug = pathname.replace(/^\//, "") as CategorySlug;
@@ -30,6 +32,9 @@ export function CategoryPage() {
   const [inStockOnly, setInStockOnly] = useState<boolean>(true);
   const [localSearch, setLocalSearch] = useState<string>("");
   const [sortBy, setSortBy] = useState<SortOption>("featured");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   // Reset per-page filters when navigating between category slugs
   useEffect(() => {
@@ -67,12 +72,54 @@ export function CategoryPage() {
     sortBy
   ]);
 
+  const visibleProducts = filteredProducts.slice(0, visibleCount);
+  const hasMore = visibleCount < filteredProducts.length;
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    setLoadingMore(false);
+  }, [
+    slug,
+    selectedWaist,
+    inStockOnly,
+    localSearch,
+    headerSearchQuery,
+    sortBy
+  ]);
+
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || !hasMore || loadingMore) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setLoadingMore(true);
+        }
+      },
+      { rootMargin: "300px 0px" }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, loadingMore]);
+
+  useEffect(() => {
+    if (!loadingMore) return;
+    const timer = window.setTimeout(() => {
+      setVisibleCount((current) =>
+        Math.min(current + PAGE_SIZE, filteredProducts.length)
+      );
+      setLoadingMore(false);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [loadingMore, filteredProducts.length]);
+
   if (!meta) {
     return <NotFoundPage />;
   }
 
   const sizeLabel = selectedWaist === "All" ? "" : ` • Size ${selectedWaist}`;
-  const summaryText = `Showing ${filteredProducts.length} ${
+  const summaryText = `Showing ${visibleProducts.length} of ${filteredProducts.length} ${
     filteredProducts.length === 1 ? "garment" : "garments"
   } in ${meta.label}${sizeLabel}${inStockOnly ? " (In Stock Only)" : " (All Stock)"}`;
 
@@ -206,10 +253,28 @@ export function CategoryPage() {
         id="products-grid"
         className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-9"
       >
-        {filteredProducts.map((item) => (
+        {visibleProducts.map((item) => (
           <GarmentCard key={item.id} item={item} />
         ))}
       </div>
+
+      {hasMore && (
+        <div
+          ref={loadMoreRef}
+          className="mt-10 flex min-h-16 items-center justify-center"
+          aria-live="polite"
+        >
+          {loadingMore && (
+            <div className="flex items-center gap-3 text-xs text-inkMuted">
+              <span
+                aria-hidden="true"
+                className="h-5 w-5 animate-spin rounded-full border-2 border-ruleLine border-t-rust"
+              />
+              Loading more garments…
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Empty Filter State */}
       <div
