@@ -21,7 +21,8 @@ export async function getSupportConversation(
   conversationId: string
 ): Promise<SupportConversation> {
   return apiFetch<SupportConversation>(
-    `/api/support/conversations/${encodeURIComponent(conversationId)}`
+    `/api/support/conversations/${encodeURIComponent(conversationId)}`,
+    { auth: true }
   );
 }
 
@@ -33,7 +34,8 @@ export async function sendCustomerSupportMessage(
     `/api/support/conversations/${encodeURIComponent(conversationId)}/messages`,
     {
       method: "POST",
-      body: JSON.stringify({ message })
+      body: JSON.stringify({ message }),
+      auth: true
     }
   );
 }

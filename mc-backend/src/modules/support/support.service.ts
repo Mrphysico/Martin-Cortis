@@ -55,15 +55,15 @@ function serializeConversation(
 
 export async function createSupportConversation(
   input: CreateSupportConversationInput,
-  user?: AuthenticatedUser
+  user: AuthenticatedUser
 ): Promise<SupportConversationDto> {
-  const customerName = (user?.name || input.customerName).trim();
-  const customerEmail = (user?.email || input.customerEmail).trim();
+  const customerName = user.name.trim();
+  const customerEmail = user.email.trim();
   const conversation = await prisma.chatConversation.create({
     data: {
       customerName,
       customerEmail,
-      userId: user?.id ?? null,
+      userId: user.id,
       unreadByAdmin: 1,
       messages: {
         create: {
@@ -78,7 +78,25 @@ export async function createSupportConversation(
   return serializeConversation(conversation);
 }
 
-export async function getSupportConversation(id: string): Promise<SupportConversationDto> {
+async function findOwnedConversation(
+  id: string,
+  user: AuthenticatedUser
+): Promise<ChatConversation & { messages: ChatMessage[] }> {
+  const conversation = await prisma.chatConversation.findUnique({
+    where: { id },
+    include: { messages: { orderBy: { createdAt: "asc" } } }
+  });
+  if (!conversation || conversation.userId !== user.id) {
+    throw new HttpError(404, "Support conversation not found.", "NOT_FOUND");
+  }
+  return conversation;
+}
+
+export async function getSupportConversation(
+  id: string,
+  user: AuthenticatedUser
+): Promise<SupportConversationDto> {
+  await findOwnedConversation(id, user);
   const conversation = await prisma.chatConversation.update({
     where: { id },
     data: { unreadByCustomer: 0 },
@@ -89,15 +107,10 @@ export async function getSupportConversation(id: string): Promise<SupportConvers
 
 export async function sendCustomerSupportMessage(
   conversationId: string,
-  input: SendSupportMessageInput
+  input: SendSupportMessageInput,
+  user: AuthenticatedUser
 ): Promise<SupportConversationDto> {
-  const conversation = await prisma.chatConversation.findUnique({
-    where: { id: conversationId },
-    select: { id: true, customerName: true, status: true }
-  });
-  if (!conversation) {
-    throw new HttpError(404, "Support conversation not found.", "NOT_FOUND");
-  }
+  const conversation = await findOwnedConversation(conversationId, user);
 
   await prisma.chatConversation.update({
     where: { id: conversationId },
@@ -113,7 +126,7 @@ export async function sendCustomerSupportMessage(
       }
     }
   });
-  return getSupportConversation(conversationId);
+  return getSupportConversation(conversationId, user);
 }
 
 export async function listSupportConversations(): Promise<SupportConversationDto[]> {
@@ -129,11 +142,11 @@ export async function sendAdminSupportMessage(
   input: SendSupportMessageInput,
   admin: AuthenticatedUser
 ): Promise<SupportConversationDto> {
-  const conversation = await prisma.chatConversation.findUnique({
+  const existingConversation = await prisma.chatConversation.findUnique({
     where: { id: conversationId },
     select: { id: true }
   });
-  if (!conversation) {
+  if (!existingConversation) {
     throw new HttpError(404, "Support conversation not found.", "NOT_FOUND");
   }
 
@@ -152,5 +165,12 @@ export async function sendAdminSupportMessage(
       }
     }
   });
-  return getSupportConversation(conversationId);
+  const updatedConversation = await prisma.chatConversation.findUnique({
+    where: { id: conversationId },
+    include: { messages: { orderBy: { createdAt: "asc" } } }
+  });
+  if (!updatedConversation) {
+    throw new HttpError(404, "Support conversation not found.", "NOT_FOUND");
+  }
+  return serializeConversation(updatedConversation);
 }

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { parseSchema } from "../../lib/validate";
-import { optionalAuth, requireAuth } from "../../middleware/auth";
+import { requireAuth } from "../../middleware/auth";
 import { requireAdmin } from "../../middleware/requireAdmin";
 import {
   createSupportConversation,
@@ -16,19 +16,21 @@ import {
 
 export const supportRouter = Router();
 
-supportRouter.post("/conversations", optionalAuth, async (req, res) => {
+supportRouter.use(requireAuth);
+
+supportRouter.post("/conversations", async (req, res) => {
   const input = parseSchema(CreateSupportConversationSchema, req.body);
-  res.status(201).json(await createSupportConversation(input, req.user));
+  res.status(201).json(await createSupportConversation(input, req.user!));
 });
 
 supportRouter.get("/conversations/:conversationId", async (req, res) => {
-  res.json(await getSupportConversation(req.params.conversationId));
+  res.json(await getSupportConversation(req.params.conversationId, req.user!));
 });
 
 supportRouter.post("/conversations/:conversationId/messages", async (req, res) => {
   const input = parseSchema(SendSupportMessageSchema, req.body);
   res.json(
-    await sendCustomerSupportMessage(req.params.conversationId, input)
+    await sendCustomerSupportMessage(req.params.conversationId, input, req.user!)
   );
 });
 

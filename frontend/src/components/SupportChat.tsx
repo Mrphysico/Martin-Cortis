@@ -34,14 +34,20 @@ export function SupportChat() {
   }, []);
 
   useEffect(() => {
+    if (!user) {
+      setConversation(null);
+      setConversationId(null);
+      return;
+    }
     try {
-      const storedId = window.localStorage.getItem(CONVERSATION_STORAGE_KEY);
+      const storageKey = `${CONVERSATION_STORAGE_KEY}:${user.id}`;
+      const storedId = window.localStorage.getItem(storageKey);
       if (storedId) {
         setConversationId(storedId);
         setLoading(true);
         void loadConversation(storedId)
           .catch(() => {
-            window.localStorage.removeItem(CONVERSATION_STORAGE_KEY);
+            window.localStorage.removeItem(storageKey);
             setConversationId(null);
             setError("Your previous support chat could not be restored.");
           })
@@ -50,7 +56,7 @@ export function SupportChat() {
     } catch {
       setError("Support chat storage is unavailable in this browser.");
     }
-  }, [loadConversation]);
+  }, [loadConversation, user]);
 
   useEffect(() => {
     if (!open || !conversationId) return;
@@ -75,7 +81,12 @@ export function SupportChat() {
       setConversation(next);
       setConversationId(next.id);
       setMessage("");
-      window.localStorage.setItem(CONVERSATION_STORAGE_KEY, next.id);
+      if (user) {
+        window.localStorage.setItem(
+          `${CONVERSATION_STORAGE_KEY}:${user.id}`,
+          next.id
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start support chat.");
     } finally {
@@ -98,6 +109,8 @@ export function SupportChat() {
       setLoading(false);
     }
   };
+
+  if (!user) return null;
 
   return (
     <div className="fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">

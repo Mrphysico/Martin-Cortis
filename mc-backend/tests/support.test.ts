@@ -42,13 +42,14 @@ describe("Customer support chat", () => {
       customerName: "Support Test",
       customerEmail: email,
       message: "I need help with an order."
-    });
+    }).set("Authorization", `Bearer ${accessToken}`);
     expect(create.status).toBe(201);
     conversationId = create.body.id;
     expect(create.body.messages).toHaveLength(1);
 
     const customerReply = await request(app)
       .post(`/api/support/conversations/${conversationId}/messages`)
+      .set("Authorization", `Bearer ${accessToken}`)
       .send({ message: "My order is delayed." });
     expect(customerReply.status).toBe(200);
     expect(customerReply.body.messages).toHaveLength(2);
@@ -68,7 +69,7 @@ describe("Customer support chat", () => {
 
     const customerView = await request(app).get(
       `/api/support/conversations/${conversationId}`
-    );
+    ).set("Authorization", `Bearer ${accessToken}`);
     expect(customerView.status).toBe(200);
     expect(customerView.body.messages.at(-1)?.sender).toBe("admin");
   });
