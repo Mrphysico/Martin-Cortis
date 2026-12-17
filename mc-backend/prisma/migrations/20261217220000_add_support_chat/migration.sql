@@ -6,17 +6,17 @@ BEGIN
     WHERE typname = 'ChatSender'
       AND typnamespace = (SELECT oid FROM pg_namespace WHERE nspname = current_schema())
   ) THEN
-    CREATE TYPE "ChatSender" AS ENUM ('customer', 'admin');
+    EXECUTE 'CREATE TYPE "ChatSender" AS ENUM (''customer'', ''admin'')';
   END IF;
 END
 $$;
 
 CREATE TABLE IF NOT EXISTS "ChatConversation" (
     "id" TEXT NOT NULL,
-    "customerName" TEXT NOT NOT NULL,
-    "customerEmail" TEXT NOT NOT NULL,
+    "customerName" TEXT NOT NULL,
+    "customerEmail" TEXT NOT NULL,
     "userId" TEXT,
-    "status" TEXT NOT NOT NULL DEFAULT 'open',
+    "status" TEXT NOT NULL DEFAULT 'open',
     "unreadByAdmin" INTEGER NOT NULL DEFAULT 1,
     "unreadByCustomer" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -29,9 +29,9 @@ CREATE TABLE IF NOT EXISTS "ChatMessage" (
     "id" TEXT NOT NULL,
     "conversationId" TEXT NOT NULL,
     "sender" "ChatSender" NOT NULL,
-    "senderName" TEXT NOT NOT NULL,
-    "text" TEXT NOT NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "senderName" TEXT NOT NULL,
+    "text" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "ChatMessage_pkey" PRIMARY KEY ("id")
 );
