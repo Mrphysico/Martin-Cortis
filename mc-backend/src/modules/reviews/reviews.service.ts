@@ -27,6 +27,12 @@ export interface ReviewsListDto {
   };
 }
 
+export interface ProductReviewRankingDto {
+  productId: string;
+  reviewCount: number;
+  averageRating: number;
+}
+
 export function serializeReview(
   row: Review & { product?: { title: string } | null }
 ): ReviewDto {
@@ -81,6 +87,35 @@ export async function listPublishedReviews(options?: {
       averageRating
     }
   };
+}
+
+export async function listProductReviewRanking(): Promise<ProductReviewRankingDto[]> {
+  const rows = await prisma.review.groupBy({
+    by: ["productId"],
+    where: {
+      published: true,
+      productId: { not: null }
+    },
+    _count: { _all: true },
+    _avg: { rating: true }
+  });
+
+  return rows
+    .filter((row) => row.productId !== null)
+    .map((row) => ({
+      productId: row.productId as string,
+      reviewCount: row._count._all,
+      averageRating:
+        row._avg.rating === null
+          ? 0
+          : Math.round(row._avg.rating * 10) / 10
+    }))
+    .sort(
+      (a, b) =>
+        b.reviewCount - a.reviewCount ||
+        b.averageRating - a.averageRating ||
+        a.productId.localeCompare(b.productId)
+    );
 }
 
 export async function createReview(

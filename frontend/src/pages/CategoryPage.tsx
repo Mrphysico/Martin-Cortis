@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   CATEGORY_LINKS,
@@ -6,7 +6,7 @@ import {
   ALL_PRODUCT_SIZES,
   type CategorySlug
 } from "../data/garments";
-import type { ProductSize } from "../types";
+import type { ProductReviewRanking, ProductSize } from "../types";
 import { useProducts } from "../context/ProductsContext";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
@@ -16,6 +16,10 @@ import {
   type WaistFilter
 } from "../lib/format";
 import { GarmentCard } from "../components/GarmentCard";
+import {
+  listProductReviewRanking,
+  REVIEW_CHANGE_EVENT
+} from "../lib/db";
 import { NotFoundPage } from "./NotFoundPage";
 
 const PAGE_SIZE = 8;
@@ -34,6 +38,7 @@ export function CategoryPage() {
   const [sortBy, setSortBy] = useState<SortOption>("featured");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [reviewRanking, setReviewRanking] = useState<ProductReviewRanking[]>([]);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   // Reset per-page filters when navigating between category slugs
@@ -72,8 +77,54 @@ export function CategoryPage() {
     sortBy
   ]);
 
-  const visibleProducts = filteredProducts.slice(0, visibleCount);
-  const hasMore = visibleCount < filteredProducts.length;
+  const rankedProducts = useMemo(() => {
+    if (sortBy !== "featured") return filteredProducts;
+
+    const ranking = new Map(
+      reviewRanking.map((item, index) => [
+        item.productId,
+        { ...item, index }
+      ])
+    );
+
+    return [...filteredProducts].sort((a, b) => {
+      const aRank = ranking.get(a.id);
+      const bRank = ranking.get(b.id);
+      if (aRank && bRank) {
+        return (
+          bRank.reviewCount - aRank.reviewCount ||
+          bRank.averageRating - aRank.averageRating ||
+          aRank.index - bRank.index
+        );
+      }
+      if (aRank) return -1;
+      if (bRank) return 1;
+      return 0;
+    });
+  }, [filteredProducts, reviewRanking, sortBy]);
+
+  const loadReviewRanking = useCallback(async () => {
+    try {
+      setReviewRanking(await listProductReviewRanking());
+    } catch {
+      setReviewRanking([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReviewRanking();
+    const interval = window.setInterval(() => {
+      void loadReviewRanking();
+    }, 30_000);
+    window.addEventListener(REVIEW_CHANGE_EVENT, loadReviewRanking);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener(REVIEW_CHANGE_EVENT, loadReviewRanking);
+    };
+  }, [loadReviewRanking]);
+
+  const visibleProducts = rankedProducts.slice(0, visibleCount);
+  const hasMore = visibleCount < rankedProducts.length;
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -107,20 +158,20 @@ export function CategoryPage() {
     if (!loadingMore) return;
     const timer = window.setTimeout(() => {
       setVisibleCount((current) =>
-        Math.min(current + PAGE_SIZE, filteredProducts.length)
+        Math.min(current + PAGE_SIZE, rankedProducts.length)
       );
       setLoadingMore(false);
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [loadingMore, filteredProducts.length]);
+  }, [loadingMore, rankedProducts.length]);
 
   if (!meta) {
     return <NotFoundPage />;
   }
 
   const sizeLabel = selectedWaist === "All" ? "" : ` • Size ${selectedWaist}`;
-  const summaryText = `Showing ${visibleProducts.length} of ${filteredProducts.length} ${
-    filteredProducts.length === 1 ? "garment" : "garments"
+  const summaryText = `Showing ${visibleProducts.length} of ${rankedProducts.length} ${
+    rankedProducts.length === 1 ? "garment" : "garments"
   } in ${meta.label}${sizeLabel}${inStockOnly ? " (In Stock Only)" : " (All Stock)"}`;
 
   const resetCategoryFilters = () => {

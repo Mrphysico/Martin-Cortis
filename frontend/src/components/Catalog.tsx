@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CATEGORY_LINKS } from "../data/garments";
 import { useProducts } from "../context/ProductsContext";
@@ -9,7 +9,14 @@ import {
   type SortOption,
   type WaistFilter
 } from "../lib/format";
+import {
+  listProductReviewRanking,
+  REVIEW_CHANGE_EVENT
+} from "../lib/db";
+import type { ProductReviewRanking } from "../types";
 import { GarmentCard } from "./GarmentCard";
+
+const HOME_FEATURED_LIMIT = 16;
 
 export function Catalog() {
   const { publishedProducts } = useProducts();
@@ -19,6 +26,7 @@ export function Catalog() {
   const [inStockOnly, setInStockOnly] = useState<boolean>(true);
   const [localSearch, setLocalSearch] = useState<string>("");
   const [sortBy, setSortBy] = useState<SortOption>("featured");
+  const [reviewRanking, setReviewRanking] = useState<ProductReviewRanking[]>([]);
 
   const filteredProducts = useMemo(
     () =>
@@ -42,9 +50,57 @@ export function Catalog() {
     ]
   );
 
+  const displayedProducts = useMemo(
+    () => {
+      const ranking = new Map(
+        reviewRanking.map((item, index) => [
+          item.productId,
+          { ...item, index }
+        ])
+      );
+      return [...filteredProducts]
+        .sort((a, b) => {
+          const aRank = ranking.get(a.id);
+          const bRank = ranking.get(b.id);
+          if (aRank && bRank) {
+            return (
+              bRank.reviewCount - aRank.reviewCount ||
+              bRank.averageRating - aRank.averageRating ||
+              aRank.index - bRank.index
+            );
+          }
+          if (aRank) return -1;
+          if (bRank) return 1;
+          return 0;
+        })
+        .slice(0, HOME_FEATURED_LIMIT);
+    },
+    [filteredProducts, reviewRanking]
+  );
+
+  const loadReviewRanking = useCallback(async () => {
+    try {
+      setReviewRanking(await listProductReviewRanking());
+    } catch {
+      setReviewRanking([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReviewRanking();
+    const interval = window.setInterval(() => {
+      void loadReviewRanking();
+    }, 30_000);
+    window.addEventListener(REVIEW_CHANGE_EVENT, loadReviewRanking);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener(REVIEW_CHANGE_EVENT, loadReviewRanking);
+    };
+  }, [loadReviewRanking]);
+
   const waistLabel = selectedWaist === "All" ? "" : ` • Waist ${selectedWaist}"`;
-  const summaryText = `Showing ${filteredProducts.length} ${
-    filteredProducts.length === 1 ? "garment" : "garments"
+  const summaryText = `Showing ${displayedProducts.length} ${
+    displayedProducts.length === 1 ? "garment" : "garments"
   } in all categories${waistLabel}${inStockOnly ? " (In Stock Only)" : " (All Stock)"}`;
 
   const resetAllFilters = () => {
@@ -167,7 +223,7 @@ export function Catalog() {
         id="products-grid"
         className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-9"
       >
-        {filteredProducts.map((item) => (
+        {displayedProducts.map((item) => (
           <GarmentCard key={item.id} item={item} />
         ))}
       </div>
@@ -176,7 +232,7 @@ export function Catalog() {
       <div
         id="empty-state"
         className={`${
-          filteredProducts.length === 0 ? "" : "hidden "
+          displayedProducts.length === 0 ? "" : "hidden "
         }mt-8 py-14 px-6 text-center border border-ruleLine rounded bg-newsprintWarm/50 space-y-3`}
       >
         <p className="font-serif text-2xl text-ink">No garments match your current filter</p>

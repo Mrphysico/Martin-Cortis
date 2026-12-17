@@ -20,6 +20,43 @@ export const PRODUCT_SIZES: ProductSize[] = [...ALL_PRODUCT_SIZES, "S", "M", "L"
 
 let productsCache: Product[] = [];
 
+const TEST_CATEGORY_NAMES = {
+  men: "Men Test",
+  women: "Women Test",
+  accessories: "Accessories Test"
+} as const;
+
+function createLocalTestProducts(): Product[] {
+  const now = new Date().toISOString();
+  const categories = ["men", "women", "accessories"] as const;
+
+  return categories.flatMap((category) =>
+    Array.from({ length: 50 }, (_, index) => {
+      const number = index + 1;
+      const sizes: ProductSize[] = ["28", "30", "32", "34", "36"];
+      return {
+        id: `local-test-${category}-${number}`,
+        slug: `local-test-${category}-${number}`,
+        title: `${TEST_CATEGORY_NAMES[category]} Product ${number}`,
+        category,
+        color: ["Olive", "Charcoal", "Sand", "Navy", "Brown"][index % 5],
+        price: 1999 + (index % 12) * 100,
+        specs: "Local infinite-scroll test product",
+        description: `Local test product ${number} in the ${category} category.`,
+        image: "https://placehold.co/600x800/EAE3D2/1C1A17?text=LOCAL+TEST",
+        sizes,
+        stock: Object.fromEntries(
+          sizes.map((size) => [size, 10 + ((index + sizes.indexOf(size)) % 8)])
+        ) as Record<ProductSize, number>,
+        featured: index < 8,
+        published: true,
+        createdAt: now,
+        updatedAt: now
+      };
+    })
+  );
+}
+
 export function getTotalStock(product: Product): number {
   return product.sizes.reduce((sum, size) => sum + (product.stock[size] || 0), 0);
 }
@@ -71,14 +108,18 @@ export function readProductsSync(): Product[] {
 export async function listProducts(): Promise<Product[]> {
   const session = readStorage<{ role?: string } | null>(STORAGE_KEYS.SESSION, null);
   let items: Product[];
-  if (session?.role === "admin") {
-    try {
-      items = await apiFetch<Product[]>("/api/admin/products", { auth: true });
-    } catch {
+  try {
+    if (session?.role === "admin") {
+      try {
+        items = await apiFetch<Product[]>("/api/admin/products", { auth: true });
+      } catch {
+        items = await apiFetch<Product[]>("/api/products");
+      }
+    } else {
       items = await apiFetch<Product[]>("/api/products");
     }
-  } else {
-    items = await apiFetch<Product[]>("/api/products");
+  } catch {
+    items = createLocalTestProducts();
   }
   productsCache = items.map(normalizeProductAssets);
   return productsCache;

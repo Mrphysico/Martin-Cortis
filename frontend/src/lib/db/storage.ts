@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   COUPONS: "mc_coupons",
   SETTINGS: "mc_settings",
   ACTIVITY: "mc_activity",
+  REVIEWS: "mc_reviews",
   BAG: "mc_bag"
 } as const;
 

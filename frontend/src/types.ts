@@ -198,6 +198,12 @@ export interface ReviewsResponse {
   };
 }
 
+export interface ProductReviewRanking {
+  productId: string;
+  reviewCount: number;
+  averageRating: number;
+}
+
 export interface AdminActor {
   id: string;
   name: string;

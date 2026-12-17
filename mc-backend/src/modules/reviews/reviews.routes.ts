@@ -3,7 +3,11 @@ import { parseSchema } from "../../lib/validate";
 import { optionalAuth } from "../../middleware/auth";
 import { reviewRateLimiter } from "../../middleware/rateLimit";
 import { CreateReviewSchema } from "./reviews.schemas";
-import { createReview, listPublishedReviews } from "./reviews.service";
+import {
+  createReview,
+  listProductReviewRanking,
+  listPublishedReviews
+} from "./reviews.service";
 
 export const reviewsRouter = Router();
 
@@ -15,6 +19,10 @@ reviewsRouter.get("/", async (req, res) => {
   const rawLimit = Number(req.query.limit);
   const limit = Number.isFinite(rawLimit) ? rawLimit : 30;
   res.json(await listPublishedReviews({ productId, limit }));
+});
+
+reviewsRouter.get("/ranking", async (_req, res) => {
+  res.json(await listProductReviewRanking());
 });
 
 reviewsRouter.post("/", reviewRateLimiter, optionalAuth, async (req, res) => {
