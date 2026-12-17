@@ -135,7 +135,7 @@ export function Header() {
           </button>
         </div>
 
-        {/* Center Brand Wordmark */}
+        {/* Center Brand Logo */}
         <div className="flex justify-center">
           <Link
             to="/"
@@ -143,9 +143,11 @@ export function Header() {
             className="inline-flex items-center group shrink-0"
             aria-label="Martin Cortis Home"
           >
-            <span className="font-crest text-[13px] min-[380px]:text-base sm:text-lg leading-[1.05] tracking-[0.18em] uppercase text-ink font-semibold text-left">
-              MARTIN<br />CORTIS
-            </span>
+            <img
+              src="/assets/martin-cortis-logo.jpeg"
+              alt="Martin Cortis"
+              className="h-10 w-[190px] min-[380px]:h-11 min-[380px]:w-[210px] sm:h-12 sm:w-[250px] object-contain"
+            />
           </Link>
         </div>
 
