@@ -155,6 +155,26 @@ export interface LiveStats {
   updatedAt: string;
 }
 
+export interface SupportMessage {
+  id: string;
+  sender: "customer" | "admin";
+  senderName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface SupportConversation {
+  id: string;
+  customerName: string;
+  customerEmail: string;
+  status: string;
+  unreadByAdmin: number;
+  unreadByCustomer: number;
+  createdAt: string;
+  updatedAt: string;
+  messages: SupportMessage[];
+}
+
 export interface Review {
   id: string;
   productId?: string;

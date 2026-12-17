@@ -16,6 +16,7 @@ import { productsRouter } from "./modules/products/products.routes";
 import { reviewsRouter } from "./modules/reviews/reviews.routes";
 import { settingsRouter } from "./modules/settings/settings.routes";
 import { statsRouter } from "./modules/stats/stats.routes";
+import { adminSupportRouter, supportRouter } from "./modules/support/support.routes";
 import { uploadsRouter } from "./modules/uploads/uploads.routes";
 import { UPLOADS_DIR } from "./modules/uploads/uploads.service";
 import { meRouter } from "./modules/users/users.routes";
@@ -64,6 +65,7 @@ export function createApp() {
   app.use("/api/products", productsRouter);
   app.use("/api/reviews", reviewsRouter);
   app.use("/api/stats", statsRouter);
+  app.use("/api/support", supportRouter);
   app.use("/api/settings", settingsRouter);
   app.use("/api/me/orders", meOrdersRouter);
   app.use("/api/me", meRouter);
@@ -73,6 +75,7 @@ export function createApp() {
   app.use("/api/payments", paymentsRouter);
   app.use("/api/webhooks", webhooksRouter);
   app.use("/api/admin/uploads", uploadsRouter);
+  app.use("/api/admin/support", adminSupportRouter);
   app.use("/api/admin", adminRouter);
 
   app.use(notFoundHandler);

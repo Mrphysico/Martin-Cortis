@@ -3,17 +3,16 @@ import { useAuth } from "../context/AuthContext";
 import { useLiveStats } from "../context/LiveStatsContext";
 import { useProducts } from "../context/ProductsContext";
 import { createReview, listReviews } from "../lib/db";
-import { formatDateIN, formatDateTimeIN } from "../lib/format";
+import { formatDateIN } from "../lib/format";
 import type { Review } from "../types";
 import { StarRating } from "./ui/StarRating";
 
 export function ReviewsSection() {
   const { user } = useAuth();
   const { products } = useProducts();
-  const { stats, loading: statsLoading, refreshLiveStats } = useLiveStats();
+  const { refreshLiveStats } = useLiveStats();
 
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [summary, setSummary] = useState({ totalReviews: 0, averageRating: 0 });
   const [loadingReviews, setLoadingReviews] = useState(true);
   const [showForm, setShowForm] = useState(false);
 
@@ -37,7 +36,6 @@ export function ReviewsSection() {
     try {
       const data = await listReviews({ limit: 12 });
       setReviews(data.reviews);
-      setSummary(data.summary);
     } catch {
       // keep existing state on transient error
     } finally {
@@ -78,13 +76,6 @@ export function ReviewsSection() {
         Boolean(user)
       );
       setReviews((prev) => [created, ...prev]);
-      setSummary((prev) => {
-        const nextTotal = prev.totalReviews + 1;
-        const nextAvg =
-          Math.round(((prev.averageRating * prev.totalReviews + created.rating) / nextTotal) * 10) /
-          10;
-        return { totalReviews: nextTotal, averageRating: nextAvg };
-      });
       setTitle("");
       setComment("");
       setProductId("");
@@ -108,22 +99,11 @@ export function ReviewsSection() {
         {/* Header & CTA */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Status
-              </span>
-              {stats.updatedAt && (
-                <span className="text-[11px] text-inkMuted">
-                  Updated {formatDateTimeIN(stats.updatedAt)}
-                </span>
-              )}
-            </div>
             <h2 className="font-serif text-3xl sm:text-4xl text-ink mt-2">
-              Live Store Activity &amp; Reviews
+              Customer Reviews
             </h2>
             <p className="text-xs sm:text-sm text-inkMuted mt-1">
-              Real-time site visits, active members, orders, and verified customer reviews from our database.
+              Verified customer feedback from our store.
             </p>
           </div>
 
@@ -138,65 +118,6 @@ export function ReviewsSection() {
           >
             {showForm ? "Close Review Form" : "Write a Review"}
           </button>
-        </div>
-
-        {/* Live Telemetry Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="bg-newsprint border border-ruleLine rounded p-4">
-            <p className="text-[10px] uppercase tracking-[0.15em] text-inkMuted">Online Now</p>
-            <div className="flex items-center gap-2 mt-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <p className="font-serif text-2xl text-ink">
-                {statsLoading ? "…" : stats.activeNow.toLocaleString("en-IN")}
-              </p>
-            </div>
-          </div>
-          <div className="bg-newsprint border border-ruleLine rounded p-4">
-            <p className="text-[10px] uppercase tracking-[0.15em] text-inkMuted">Total Visits</p>
-            <p className="font-serif text-2xl text-ink mt-1.5">
-              {statsLoading ? "…" : stats.totalVisits.toLocaleString("en-IN")}
-            </p>
-          </div>
-          <div className="bg-newsprint border border-ruleLine rounded p-4">
-            <p className="text-[10px] uppercase tracking-[0.15em] text-inkMuted">Unique Visitors</p>
-            <p className="font-serif text-2xl text-ink mt-1.5">
-              {statsLoading ? "…" : stats.uniqueVisitors.toLocaleString("en-IN")}
-            </p>
-          </div>
-          <div className="bg-newsprint border border-ruleLine rounded p-4">
-            <p className="text-[10px] uppercase tracking-[0.15em] text-inkMuted">Member Visits</p>
-            <p className="font-serif text-2xl text-ink mt-1.5">
-              {statsLoading ? "…" : stats.memberVisits.toLocaleString("en-IN")}
-            </p>
-            <p className="text-[11px] text-inkMuted mt-0.5">
-              {statsLoading
-                ? ""
-                : `${stats.registeredMembers.toLocaleString("en-IN")} registered ${stats.registeredMembers === 1 ? "member" : "members"}`}
-            </p>
-          </div>
-          <div className="bg-newsprint border border-ruleLine rounded p-4">
-            <p className="text-[10px] uppercase tracking-[0.15em] text-inkMuted">Live Orders</p>
-            <p className="font-serif text-2xl text-ink mt-1.5">
-              {statsLoading ? "…" : stats.totalOrders.toLocaleString("en-IN")}
-            </p>
-          </div>
-          <div className="bg-newsprint border border-ruleLine rounded p-4">
-            <p className="text-[10px] uppercase tracking-[0.15em] text-inkMuted">Customer Rating</p>
-            <div className="flex items-center gap-2 mt-1.5">
-              <p className="font-serif text-2xl text-ink">
-                {statsLoading
-                  ? "…"
-                  : summary.totalReviews > 0
-                    ? summary.averageRating.toFixed(1)
-                    : "—"}
-              </p>
-              {summary.totalReviews > 0 && <StarRating value={summary.averageRating} />}
-            </div>
-            <p className="text-[11px] text-inkMuted mt-0.5">
-              {summary.totalReviews.toLocaleString("en-IN")}{" "}
-              {summary.totalReviews === 1 ? "review" : "reviews"}
-            </p>
-          </div>
         </div>
 
         {formSuccess && (

@@ -13,6 +13,8 @@ import { FormField } from "./components/FormField";
 import { StatCard } from "./components/StatCard";
 import { Tabs } from "./components/Tabs";
 import { ToastProvider, useToast } from "./components/Toast";
+import { SupportPage } from "./SupportPage";
+import { TrafficAnalysisPage } from "./TrafficAnalysisPage";
 import {
   PRODUCT_SIZES,
   bulkDeleteOrdersAdmin,
@@ -117,6 +119,7 @@ function AdminLayout({ children }: { children: ReactNode }) {
   const nav = [
     ["Dashboard", "/admin"], ["Products", "/admin/products"], ["Orders", "/admin/orders"],
     ["Customers", "/admin/customers"], ["Reviews", "/admin/reviews"], ["Coupons", "/admin/coupons"], ["Inventory", "/admin/inventory"],
+    ["Traffic Analysis", "/admin/traffic"], ["Customer Support", "/admin/support"],
     ["Activity Log", "/admin/activity"], ["Settings", "/admin/settings"]
   ];
   return (
@@ -162,7 +165,6 @@ function PageTitle({ title, subtitle, action }: { title: string; subtitle?: stri
 function Dashboard() {
   const { products, orders, users } = useAdminData();
   const { settings } = useSettings();
-  const { stats, loading: statsLoading } = useLiveStats();
   const [range, setRange] = useState("30");
   const now = Date.now();
   const start = range === "all" ? 0 : range === "today" ? new Date().setHours(0, 0, 0, 0) : now - Number(range) * 86400000;
@@ -190,13 +192,6 @@ function Dashboard() {
       <StatCard label="Pending orders" value={pending.length} to="/admin/orders" />
       <StatCard label="Low-stock products" value={low.length} to="/admin/inventory" />
       <StatCard label="Customers" value={users.filter((u) => u.role === "customer").length} to="/admin/customers" />
-    </div>
-    <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      <StatCard label="Online now (5m)" value={statsLoading ? "…" : stats.activeNow} sublabel="Live active visitors" />
-      <StatCard label="Total site visits" value={statsLoading ? "…" : stats.totalVisits.toLocaleString("en-IN")} sublabel="Recorded page sessions" />
-      <StatCard label="Unique visitors" value={statsLoading ? "…" : stats.uniqueVisitors.toLocaleString("en-IN")} sublabel="Distinct browsers" />
-      <StatCard label="Member visits" value={statsLoading ? "…" : stats.memberVisits.toLocaleString("en-IN")} sublabel="Signed-in member visits" />
-      <StatCard label="Customer rating" value={statsLoading ? "…" : stats.totalReviews > 0 ? `${stats.averageRating.toFixed(1)} / 5` : "—"} sublabel={`${stats.totalReviews} published reviews`} to="/admin/reviews" />
     </div>
     <div className="mt-5 grid gap-4 xl:grid-cols-2">
       <section className={`${card} p-5`}><h2 className="mb-4 font-serif text-xl">Revenue · last 7 days</h2><div className="flex h-48 items-end gap-3 border-b border-ruleLine pb-2">{dailyRevenue.map((d) => <div key={d.label} className="flex h-full flex-1 flex-col items-center justify-end gap-2"><div title={formatINR(d.total)} className="w-full max-w-12 rounded-t bg-rust/80" style={{ height: `${Math.max(3, (d.total / maxRevenue) * 85)}%` }} /><span className="text-[9px] text-inkMuted">{d.label}</span></div>)}</div></section>
@@ -656,6 +651,8 @@ export default function AdminApp() {
     <Route path="orders" element={<OrdersList />} /><Route path="orders/:orderId" element={<OrderDetail />} />
     <Route path="customers" element={<Customers />} /><Route path="customers/:userId" element={<CustomerDetail />} />
     <Route path="reviews" element={<ReviewsAdmin />} />
+    <Route path="traffic" element={<TrafficAnalysisPage />} />
+    <Route path="support" element={<SupportPage />} />
     <Route path="coupons" element={<Coupons />} /><Route path="inventory" element={<Inventory />} /><Route path="activity" element={<Activity />} /><Route path="settings" element={<SettingsPage />} />
     <Route path="*" element={<Navigate to="/admin" replace />} />
   </Routes></Suspense></AdminLayout></DataProvider></ToastProvider>;

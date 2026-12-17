@@ -6,6 +6,7 @@ import { Header } from "./Header";
 import { Footer } from "./Footer";
 import { ProductModal } from "./ProductModal";
 import { BagDrawer } from "./BagDrawer";
+import { SupportChat } from "./SupportChat";
 
 export function Layout() {
   const { pathname } = useLocation();
@@ -42,6 +43,7 @@ export function Layout() {
       <Footer />
       <ProductModal />
       <BagDrawer />
+      <SupportChat />
     </>
   );
 }

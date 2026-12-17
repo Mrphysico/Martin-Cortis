@@ -12,6 +12,7 @@ export * from "./settings";
 export * from "./activity";
 export * from "./stats";
 export * from "./reviews";
+export * from "./support";
 
 export async function exportAllData(): Promise<StoreDatabaseSnapshot> {
   return apiFetch<StoreDatabaseSnapshot>("/api/admin/export", { auth: true });
