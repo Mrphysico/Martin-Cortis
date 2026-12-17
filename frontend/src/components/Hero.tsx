@@ -10,10 +10,16 @@ export function Hero() {
       <div
         className="hero-section min-h-[560px] h-[82svh] max-h-[720px] md:min-h-[640px] md:h-auto md:max-h-none items-end md:items-center pb-10 md:pb-0"
       >
-        <img
-          src="/assets/hero-banner.webp"
-          alt="Bearded rider in black t-shirt, olive cargo pants, and brown boots standing beside an adventure motorcycle on a misty mountain road"
+        <video
           className="hero-banner-img"
+          src="/assets/hero-loop.mp4"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+          tabIndex={-1}
         />
 
         {/* Dark Scrim for High-Contrast White Typography */}
