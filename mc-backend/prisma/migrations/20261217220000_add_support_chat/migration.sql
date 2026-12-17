@@ -1,6 +1,17 @@
-CREATE TYPE "ChatSender" AS ENUM ('customer', 'admin');
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_type
+    WHERE typname = 'ChatSender'
+      AND typnamespace = (SELECT oid FROM pg_namespace WHERE nspname = current_schema())
+  ) THEN
+    CREATE TYPE "ChatSender" AS ENUM ('customer', 'admin');
+  END IF;
+END
+$$;
 
-CREATE TABLE "ChatConversation" (
+CREATE TABLE IF NOT EXISTS "ChatConversation" (
     "id" TEXT NOT NULL,
     "customerName" TEXT NOT NOT NULL,
     "customerEmail" TEXT NOT NOT NULL,
@@ -14,7 +25,7 @@ CREATE TABLE "ChatConversation" (
     CONSTRAINT "ChatConversation_pkey" PRIMARY KEY ("id")
 );
 
-CREATE TABLE "ChatMessage" (
+CREATE TABLE IF NOT EXISTS "ChatMessage" (
     "id" TEXT NOT NULL,
     "conversationId" TEXT NOT NULL,
     "sender" "ChatSender" NOT NULL,
@@ -25,21 +36,43 @@ CREATE TABLE "ChatMessage" (
     CONSTRAINT "ChatMessage_pkey" PRIMARY KEY ("id")
 );
 
-CREATE INDEX "ChatConversation_status_updatedAt_idx"
+CREATE INDEX IF NOT EXISTS "ChatConversation_status_updatedAt_idx"
 ON "ChatConversation"("status", "updatedAt");
 
-CREATE INDEX "ChatConversation_userId_idx"
+CREATE INDEX IF NOT EXISTS "ChatConversation_userId_idx"
 ON "ChatConversation"("userId");
 
-CREATE INDEX "ChatMessage_conversationId_createdAt_idx"
+CREATE INDEX IF NOT EXISTS "ChatMessage_conversationId_createdAt_idx"
 ON "ChatMessage"("conversationId", "createdAt");
 
-ALTER TABLE "ChatConversation"
-ADD CONSTRAINT "ChatConversation_userId_fkey"
-FOREIGN KEY ("userId") REFERENCES "User"("id")
-ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'ChatConversation_userId_fkey'
+      AND conrelid = '"ChatConversation"'::regclass
+  ) THEN
+    ALTER TABLE "ChatConversation"
+    ADD CONSTRAINT "ChatConversation_userId_fkey"
+    FOREIGN KEY ("userId") REFERENCES "User"("id")
+    ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+END
+$$;
 
-ALTER TABLE "ChatMessage"
-ADD CONSTRAINT "ChatMessage_conversationId_fkey"
-FOREIGN KEY ("conversationId") REFERENCES "ChatConversation"("id")
-ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'ChatMessage_conversationId_fkey'
+      AND conrelid = '"ChatMessage"'::regclass
+  ) THEN
+    ALTER TABLE "ChatMessage"
+    ADD CONSTRAINT "ChatMessage_conversationId_fkey"
+    FOREIGN KEY ("conversationId") REFERENCES "ChatConversation"("id")
+    ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+END
+$$;

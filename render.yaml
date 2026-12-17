@@ -11,7 +11,7 @@ services:
     rootDir: mc-backend
     plan: free
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npm start
+    startCommand: npm run deploy && npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
