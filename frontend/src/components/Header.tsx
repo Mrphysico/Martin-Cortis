@@ -146,7 +146,7 @@ export function Header() {
             <img
               src="/assets/martin-cortis-logo.jpeg"
               alt="Martin Cortis"
-              className="h-10 w-[190px] min-[380px]:h-11 min-[380px]:w-[210px] sm:h-12 sm:w-[250px] object-contain"
+              className="h-11 w-[210px] min-[380px]:h-12 min-[380px]:w-[230px] sm:h-14 sm:w-[290px] object-contain"
             />
           </Link>
         </div>
