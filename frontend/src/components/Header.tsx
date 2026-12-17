@@ -135,20 +135,14 @@ export function Header() {
           </button>
         </div>
 
-        {/* Center Brand Crest & Stacked Wordmark */}
+        {/* Center Brand Wordmark */}
         <div className="flex justify-center">
           <Link
             to="/"
             onClick={handleLogoClick}
-            className="inline-flex items-center gap-2 sm:gap-2.5 group whitespace-nowrap shrink-0"
+            className="inline-flex items-center group shrink-0"
             aria-label="Martin Cortis Home"
           >
-            <svg className="w-5 h-6 sm:w-6 sm:h-7 text-ink shrink-0" viewBox="0 0 28 34" fill="currentColor" aria-hidden="true">
-              <path d="M14 2L16.5 7.5L14 10L11.5 7.5L14 2Z" />
-              <path d="M12.5 11H15.5L17.5 29H10.5L12.5 11Z" />
-              <path d="M9 14L20 11.5L19.5 13.5L9.5 16L9 14Z" />
-              <rect x="8.5" y="30" width="11" height="2" rx="0.5" />
-            </svg>
             <span className="font-crest text-[13px] min-[380px]:text-base sm:text-lg leading-[1.05] tracking-[0.18em] uppercase text-ink font-semibold text-left">
               MARTIN<br />CORTIS
             </span>
