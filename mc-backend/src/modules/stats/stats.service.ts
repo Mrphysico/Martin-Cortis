@@ -50,11 +50,22 @@ export async function getLiveStats(): Promise<LiveStatsDto> {
   };
 }
 
-export async function recordSiteVisit(
+const STATS_TX_OPTIONS = { maxWait: 15_000, timeout: 15_000 };
+
+function isPrismaUniqueError(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: string }).code === "P2002"
+  );
+}
+
+async function applySiteVisit(
   input: RecordVisitInput,
+  now: Date,
   user?: AuthenticatedUser
-): Promise<LiveStatsDto> {
-  const now = new Date();
+): Promise<void> {
   const isMember = Boolean(user);
 
   await prisma.$transaction(async (tx) => {
@@ -117,7 +128,24 @@ export async function recordSiteVisit(
         }
       });
     }
-  });
+  }, STATS_TX_OPTIONS);
+}
+
+export async function recordSiteVisit(
+  input: RecordVisitInput,
+  user?: AuthenticatedUser
+): Promise<LiveStatsDto> {
+  const now = new Date();
+
+  try {
+    await applySiteVisit(input, now, user);
+  } catch (err) {
+    // Retry once if a parallel request inserted the same visitorId concurrently.
+    if (!isPrismaUniqueError(err)) {
+      throw err;
+    }
+    await applySiteVisit(input, now, user);
+  }
 
   return getLiveStats();
 }

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { hashOtp } from "../src/lib/crypto";
+import { env } from "../src/lib/env";
 import { prisma } from "../src/lib/prisma";
 
 const app = createApp();
@@ -224,5 +225,24 @@ describe("Auth, Refresh Rotation, and OTP", () => {
       password: "NewPassword2"
     });
     expect(newLogin.status).toBe(200);
+  });
+
+  it("redirects cleanly to login with oauth_error when OAuth providers are unconfigured", async () => {
+    const prevGoogleId = env.GOOGLE_CLIENT_ID;
+    const prevFacebookId = env.FACEBOOK_APP_ID;
+    env.GOOGLE_CLIENT_ID = "";
+    env.FACEBOOK_APP_ID = "";
+    try {
+      const googleRes = await request(app).get("/api/auth/google/start");
+      expect(googleRes.status).toBe(302);
+      expect(googleRes.headers.location).toContain("/login?oauth_error=");
+
+      const fbRes = await request(app).get("/api/auth/facebook/start");
+      expect(fbRes.status).toBe(302);
+      expect(fbRes.headers.location).toContain("/login?oauth_error=");
+    } finally {
+      env.GOOGLE_CLIENT_ID = prevGoogleId;
+      env.FACEBOOK_APP_ID = prevFacebookId;
+    }
   });
 });

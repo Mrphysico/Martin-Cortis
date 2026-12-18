@@ -188,16 +188,25 @@ authRouter.post("/reset-password", otpRateLimiter, async (req, res) => {
   res.json(result);
 });
 
+function handleOAuthStart(provider: OAuthProvider, res: Response) {
+  try {
+    const state = createOAuthState();
+    const url = getOAuthAuthorizationUrl(provider, state);
+    setOAuthStateCookie(res, state);
+    res.redirect(url);
+  } catch (err) {
+    const message =
+      err instanceof HttpError ? err.message : "Social login is unavailable right now.";
+    redirectOAuthError(res, message);
+  }
+}
+
 authRouter.get("/google/start", authRateLimiter, (_req, res) => {
-  const state = createOAuthState();
-  setOAuthStateCookie(res, state);
-  res.redirect(getOAuthAuthorizationUrl("google", state));
+  handleOAuthStart("google", res);
 });
 
 authRouter.get("/facebook/start", authRateLimiter, (_req, res) => {
-  const state = createOAuthState();
-  setOAuthStateCookie(res, state);
-  res.redirect(getOAuthAuthorizationUrl("facebook", state));
+  handleOAuthStart("facebook", res);
 });
 
 authRouter.get("/google/callback", async (req, res) => {

@@ -169,5 +169,21 @@ describe("Health, Products, Settings, Coupons & Admin Image Uploads", () => {
     expect(dupRes.status).toBe(201);
     createdProductIds.push(dupRes.body.id);
     expect(dupRes.body.published).toBe(false);
+
+    // Concurrent stats visit calls with same new visitorId succeed without 500
+    const concurrentVisitor = `test-visitor-${suffix}`;
+    try {
+      const visitResponses = await Promise.all([
+        request(app)
+          .post("/api/stats/visit")
+          .send({ visitorId: concurrentVisitor, isNewSession: true }),
+        request(app)
+          .post("/api/stats/visit")
+          .send({ visitorId: concurrentVisitor, isNewSession: false })
+      ]);
+      expect(visitResponses.every((res) => res.status === 200)).toBe(true);
+    } finally {
+      await prisma.siteVisitor.deleteMany({ where: { visitorId: concurrentVisitor } });
+    }
   });
 });
