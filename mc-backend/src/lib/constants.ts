@@ -11,7 +11,11 @@ export const DEFAULT_STORE_SETTINGS = {
   lowStockThreshold: 5,
   supportEmail: "support@martincortis.com",
   supportPhone: "+91 22 4890 1234",
-  announcement: undefined as string | undefined
+  announcement: undefined as string | undefined,
+  whatsappUrl: "https://wa.me/919819319689",
+  instagramUrl: undefined as string | undefined,
+  facebookUrl: undefined as string | undefined,
+  twitterUrl: undefined as string | undefined
 };
 
 export const REFRESH_COOKIE_NAME = "mc_refresh_token";

@@ -1,5 +1,5 @@
 import { createContext, Suspense, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useLiveStats } from "../context/LiveStatsContext";
 import { useSettings } from "../context/SettingsContext";
@@ -31,14 +31,13 @@ import {
   getAllowedNextStatuses,
   getProductStatus,
   getTotalStock,
-  importAllData,
   listActivity,
   listAllReviewsAdmin,
   listCoupons,
   listOrders,
   listProducts,
+  listSupportConversations,
   listUsers,
-  resetDemoData,
   setReviewPublishedAdmin,
   setUserBlocked,
   setUserRole,
@@ -51,8 +50,7 @@ import {
   updateProduct,
   updateSettings,
   updateStockBulk,
-  upsertCoupon,
-  getStorageUsageInfo
+  upsertCoupon
 } from "../lib/db";
 import { formatDateTimeIN, formatINR, getCategoryLabel, ORDER_STATUS_LABELS } from "../lib/format";
 import type { ActivityLog, AdminActor, Coupon, Order, OrderStatus, Product, ProductCategory, ProductSize, Review, Settings, User } from "../types";
@@ -114,8 +112,29 @@ const totalRevenue = (orders: Order[]) => orders.filter((o) => !["cancelled", "r
 
 function AdminLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadSupportCount, setUnreadSupportCount] = useState(0);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    const loadUnread = () => {
+      listSupportConversations()
+        .then((list) => {
+          if (!active) return;
+          setUnreadSupportCount(list.reduce((sum, c) => sum + (c.unreadByAdmin || 0), 0));
+        })
+        .catch(() => undefined);
+    };
+    loadUnread();
+    const timer = window.setInterval(loadUnread, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
   const nav = [
     ["Dashboard", "/admin"], ["Products", "/admin/products"], ["Orders", "/admin/orders"],
     ["Customers", "/admin/customers"], ["Reviews", "/admin/reviews"], ["Coupons", "/admin/coupons"], ["Inventory", "/admin/inventory"],
@@ -133,7 +152,7 @@ function AdminLayout({ children }: { children: ReactNode }) {
       <aside className={`admin-sidebar fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-ruleLine bg-newsprint p-4 transition-transform lg:translate-x-0 print:hidden ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <Link to="/admin" onClick={() => setMenuOpen(false)} className="mb-8 px-3 pt-3 font-crest text-xl tracking-[0.14em]">MARTIN CORTIS <span className="ml-1 rounded bg-ink px-1.5 py-0.5 font-sans text-[9px] text-newsprint">ADMIN</span></Link>
         <nav className="flex-1 space-y-1">
-          {nav.map(([label, to]) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className={`flex min-h-[42px] items-center rounded px-3 text-xs ${location.pathname === to || (to !== "/admin" && location.pathname.startsWith(to)) ? "bg-ink text-newsprint" : "text-inkMuted hover:bg-newsprintWarm hover:text-ink"}`}>{label}</Link>)}
+          {nav.map(([label, to]) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className={`flex min-h-[42px] items-center justify-between rounded px-3 text-xs ${pathname === to || (to !== "/admin" && pathname.startsWith(to)) ? "bg-ink text-newsprint" : "text-inkMuted hover:bg-newsprintWarm hover:text-ink"}`}><span>{label}</span>{to === "/admin/support" && unreadSupportCount > 0 && <span className="rounded-full bg-rust px-2 py-0.5 text-[10px] font-semibold text-newsprint">{unreadSupportCount}</span>}</Link>)}
         </nav>
         <div className="space-y-2 border-t border-ruleLine pt-4">
           <Link className={`${secondary} w-full`} to="/" onClick={() => setMenuOpen(false)}>View storefront</Link>
@@ -374,7 +393,7 @@ function ProductForm() {
           <FormField label="Shipping cost (₹, optional)" htmlFor="shippingCost" hint="Leave blank for store default, 0 for Free shipping."><div className="space-y-1.5"><input min="0" step="1" type="number" id="shippingCost" placeholder="Store default" className={input} value={form.shippingCost} onChange={(e) => set("shippingCost", e.target.value)} /><div className="flex gap-3 text-[11px]"><button type="button" className="underline text-inkMuted hover:text-ink" onClick={() => set("shippingCost", "0")}>Set Free (₹0)</button>{form.shippingCost !== "" && <button type="button" className="underline text-rose-700" onClick={() => set("shippingCost", "")}>Delete / use default</button>}</div></div></FormField>
           <FormField label="Specifications" htmlFor="specs"><input id="specs" className={input} value={form.specs} onChange={(e) => set("specs", e.target.value)} /></FormField>
         </div>
-        <FormField label="Product images (up to 5)" htmlFor="product-images" hint="JPG, PNG, or WEBP · maximum 5 MB each. Images are resized and stored in this browser."><input id="product-images" type="file" accept="image/jpeg,image/png,image/webp" multiple className={`${input} file:mr-2 file:border-0 file:bg-transparent`} onChange={(e) => { void handleImages(e.currentTarget.files); e.currentTarget.value = ""; }} /></FormField>
+        <FormField label="Product images (up to 5)" htmlFor="product-images" hint="JPG, PNG, or WEBP · maximum 5 MB each. Images are compressed and uploaded to media storage."><input id="product-images" type="file" accept="image/jpeg,image/png,image/webp" multiple className={`${input} file:mr-2 file:border-0 file:bg-transparent`} onChange={(e) => { void handleImages(e.currentTarget.files); e.currentTarget.value = ""; }} /></FormField>
         {images.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{images.map((image, index) => <div key={`${image.slice(0, 48)}-${index}`} className="relative overflow-hidden rounded border border-ruleLine"><img src={image} alt={`Product image ${index + 1}`} className="aspect-[3/4] w-full object-cover" /><div className="flex items-center justify-between gap-1 p-2 text-[10px]"><button type="button" className="underline" onClick={() => setImages((current) => index === 0 ? current : [current[index], ...current.filter((_, i) => i !== index)])}>{index === 0 ? "Cover image" : "Make cover"}</button><div className="flex gap-2"><button type="button" aria-label={`Move image ${index + 1} earlier`} disabled={index === 0} className="disabled:opacity-40" onClick={() => setImages((current) => { const next = [...current]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })}>←</button><button type="button" aria-label={`Move image ${index + 1} later`} disabled={index === images.length - 1} className="disabled:opacity-40" onClick={() => setImages((current) => { const next = [...current]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; return next; })}>→</button><button type="button" aria-label={`Remove image ${index + 1}`} className="text-rose-700" onClick={() => setImages((current) => current.filter((_, i) => i !== index))}>×</button></div></div></div>)}</div>}
         <FormField label="Description" htmlFor="description"><textarea required id="description" rows={4} className={input} value={form.description} onChange={(e) => set("description", e.target.value)} /></FormField>
         <fieldset><legend className="mb-2 text-xs font-medium">Sizes</legend>{form.category === "accessories" && <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={alphaSizing} onChange={(e) => { const enabled = e.target.checked; setAlphaSizing(enabled); setForm((f) => ({ ...f, sizes: [...(enabled ? ALPHA_SIZES : ALL_PRODUCT_SIZES)] })); }} />Use standard sizes (S, M, L, XL)</label>}<div className="mb-2 flex gap-3 text-xs"><button type="button" className="underline" onClick={() => setForm((f) => ({ ...f, sizes: [...(alphaSizing ? ALPHA_SIZES : ALL_PRODUCT_SIZES)] }))}>Select all</button><button type="button" className="underline" onClick={() => setForm((f) => ({ ...f, sizes: [] }))}>Clear</button></div><div className="flex flex-wrap gap-2">{(alphaSizing ? ALPHA_SIZES : ALL_PRODUCT_SIZES).map((size) => { const checked = form.sizes.includes(size); return <label key={size} className={`flex min-h-10 min-w-12 cursor-pointer items-center justify-center rounded border px-3 text-xs ${checked ? "border-ink bg-ink text-newsprint" : "border-ruleLine bg-newsprint text-ink hover:border-ink"}`}><input className="sr-only" type="checkbox" checked={checked} onChange={() => setForm((f) => ({ ...f, sizes: checked ? f.sizes.filter((item) => item !== size) : [...f.sizes, size] }))} />{size}</label>; })}</div></fieldset>
@@ -382,7 +401,7 @@ function ProductForm() {
         <div className="flex flex-wrap gap-5 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={form.featured} onChange={(e) => set("featured", e.target.checked)} />Featured</label><label className="flex items-center gap-2"><input type="checkbox" checked={form.published} onChange={(e) => set("published", e.target.checked)} />Published</label></div>
         <button className={primary} type="submit">Save product</button>
       </div>
-      <aside className="space-y-3"><p className="text-xs uppercase tracking-wider text-inkMuted">Storefront preview</p>{getStorageUsageInfo().nearLimit && <p className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Browser storage is nearly full. Remove unused images or upload smaller files.</p>}<GarmentCard item={{ id: "product-preview", slug: form.slug, title: form.title || "Product title", category: form.category, color: form.color, price: Number(form.price) || 0, compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, shippingCost: form.shippingCost.trim() !== "" ? Math.max(0, Math.round(Number(form.shippingCost) || 0)) : undefined, specs: form.specs, description: form.description, image: images[0] || "", gallery: images.slice(1), sizes: form.sizes, stock: form.stock, featured: form.featured, published: form.published, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }} previewOnly /></aside>
+      <aside className="space-y-3"><p className="text-xs uppercase tracking-wider text-inkMuted">Storefront preview</p><GarmentCard item={{ id: "product-preview", slug: form.slug, title: form.title || "Product title", category: form.category, color: form.color, price: Number(form.price) || 0, compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : undefined, shippingCost: form.shippingCost.trim() !== "" ? Math.max(0, Math.round(Number(form.shippingCost) || 0)) : undefined, specs: form.specs, description: form.description, image: images[0] || "", gallery: images.slice(1), sizes: form.sizes, stock: form.stock, featured: form.featured, published: form.published, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }} previewOnly /></aside>
     </form>
   </>;
 }
@@ -490,6 +509,7 @@ function OrderDetail() {
   const order = orders.find((o) => o.id.toUpperCase() === decodeURIComponent(orderId).toUpperCase());
   const [nextStatus, setNextStatus] = useState<OrderStatus | "">("");
   const [note, setNote] = useState(""); const [courier, setCourier] = useState(""); const [tracking, setTracking] = useState(""); const [eta, setEta] = useState(""); const [shippingCost, setShippingCost] = useState("0"); const [adminNotes, setAdminNotes] = useState("");
+  const [refundPayment, setRefundPayment] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => { if (order) { setCourier(order.courier || ""); setTracking(order.trackingNumber || ""); setEta(order.expectedDelivery || ""); setShippingCost(String(order.shipping)); setAdminNotes(order.adminNotes || ""); } }, [order]);
   if (!order) return <PageTitle title="Order not found" action={<Link className={secondary} to="/admin/orders">Back to orders</Link>} />;
@@ -509,7 +529,7 @@ function OrderDetail() {
       showToast(e instanceof Error ? e.message : "Could not update shipping.", "error");
     }
   };
-  const saveStatus = async () => { if (!user || !nextStatus) return; try { await updateOrderStatus(order.id, nextStatus, { note, courier, trackingNumber: tracking, expectedDelivery: eta }, actorFrom(user)); setNextStatus(""); setNote(""); await refresh(); showToast("Order status updated."); } catch (e) { showToast(e instanceof Error ? e.message : "Could not update order.", "error"); } };
+  const saveStatus = async () => { if (!user || !nextStatus) return; try { await updateOrderStatus(order.id, nextStatus, { note, courier, trackingNumber: tracking, expectedDelivery: eta, refundPayment: (nextStatus === "cancelled" || nextStatus === "returned") && order.paymentStatus === "paid" ? refundPayment : undefined }, actorFrom(user)); setNextStatus(""); setNote(""); await refresh(); showToast("Order status updated."); } catch (e) { showToast(e instanceof Error ? e.message : "Could not update order.", "error"); } };
   const handleDeleteOrder = async () => {
     if (!user) return;
     try {
@@ -528,7 +548,7 @@ function OrderDetail() {
       <section className={`${card} p-5`}><h2 className="mb-4 font-serif text-xl">Customer & delivery</h2><p className="text-sm font-medium">{order.customerName}</p><p className="text-xs text-inkMuted">{order.customerEmail} · {order.customerMobile}</p>{customer && <Link className="mt-2 inline-block text-xs underline" to={`/admin/customers/${customer.id}`}>Open customer</Link>}<address className="mt-4 text-xs not-italic leading-5">{order.address.fullName}<br />{order.address.line1}{order.address.line2 && <><br />{order.address.line2}</>}<br />{order.address.city}, {order.address.state} {order.address.pincode}<br />{order.address.mobile}</address>      <p className="mt-4 text-xs">{order.paymentMethod} · {order.paymentStatus} · {order.paymentStatus === "pending" && <button className="underline disabled:opacity-40" disabled={order.paymentMethod === "COD" && order.status !== "delivered"} title={order.paymentMethod === "COD" && order.status !== "delivered" ? "COD payment can be marked paid after delivery." : undefined} onClick={async () => { if (user) { await updateOrderPaymentStatus(order.id, "paid", actorFrom(user)); await refresh(); showToast("Payment marked paid."); } }}>Mark paid</button>}{order.paymentStatus === "paid" && <button className="ml-2 underline" onClick={async () => { if (user) { await updateOrderPaymentStatus(order.id, "refunded", actorFrom(user)); await refresh(); showToast("Payment marked refunded."); } }}>Refund</button>}</p></section>
       <section className={`${card} p-5`}><h2 className="mb-3 font-serif text-xl">Timeline</h2>{order.timeline.map((step, i) => <div key={`${step.at}-${i}`} className="border-l-2 border-rust py-2 pl-4 text-xs"><p className="font-medium">{ORDER_STATUS_LABELS[step.status]} <span className="font-normal text-inkMuted">· {step.by}</span></p><p className="text-inkMuted">{formatDateTimeIN(step.at)}{step.note ? ` · ${step.note}` : ""}</p></div>)}</section>
     </div><aside className="space-y-4">
-      <section className={`${card} space-y-3 p-5`}><h2 className="font-serif text-xl">Fulfillment</h2><label className="block text-xs"><span className="flex items-center justify-between"><span>Shipping cost (₹)</span><button type="button" className="underline text-[11px] text-inkMuted hover:text-ink" onClick={() => setShippingCost("0")}>Set Free (₹0)</button></span><input min="0" step="1" type="number" className={`${input} mt-1`} value={shippingCost} onChange={(e) => setShippingCost(e.target.value)} /></label><label className="block text-xs">Courier<select className={`${input} mt-1`} value={courier} onChange={(e) => setCourier(e.target.value)}><option value="">Select courier</option>{["Delhivery","Blue Dart","DTDC","India Post","Other"].map((x) => <option key={x}>{x}</option>)}</select></label><label className="block text-xs">Tracking number<input className={`${input} mt-1`} value={tracking} onChange={(e) => setTracking(e.target.value)} /></label><label className="block text-xs">Expected delivery<input type="date" className={`${input} mt-1`} value={eta} onChange={(e) => setEta(e.target.value)} /></label><button className={secondary} onClick={() => void saveShipping()}>Save shipping &amp; cost</button><hr className="border-ruleLine" /><label className="block text-xs">Next status<select className={`${input} mt-1`} value={nextStatus} onChange={(e) => setNextStatus(e.target.value as OrderStatus)}><option value="">Select allowed status</option>{getAllowedNextStatuses(order.status).map((s) => <option key={s} value={s}>{ORDER_STATUS_LABELS[s]}</option>)}</select></label><textarea className={input} rows={2} placeholder="Timeline note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /><button className={`${primary} w-full`} disabled={!nextStatus} onClick={() => void saveStatus()}>Update status</button></section>
+      <section className={`${card} space-y-3 p-5`}><h2 className="font-serif text-xl">Fulfillment</h2><label className="block text-xs"><span className="flex items-center justify-between"><span>Shipping cost (₹)</span><button type="button" className="underline text-[11px] text-inkMuted hover:text-ink" onClick={() => setShippingCost("0")}>Set Free (₹0)</button></span><input min="0" step="1" type="number" className={`${input} mt-1`} value={shippingCost} onChange={(e) => setShippingCost(e.target.value)} /></label><label className="block text-xs">Courier<select className={`${input} mt-1`} value={courier} onChange={(e) => setCourier(e.target.value)}><option value="">Select courier</option>{["Delhivery","Blue Dart","DTDC","India Post","Other"].map((x) => <option key={x}>{x}</option>)}</select></label><label className="block text-xs">Tracking number<input className={`${input} mt-1`} value={tracking} onChange={(e) => setTracking(e.target.value)} /></label><label className="block text-xs">Expected delivery<input type="date" className={`${input} mt-1`} value={eta} onChange={(e) => setEta(e.target.value)} /></label><button className={secondary} onClick={() => void saveShipping()}>Save shipping &amp; cost</button><hr className="border-ruleLine" /><label className="block text-xs">Next status<select className={`${input} mt-1`} value={nextStatus} onChange={(e) => setNextStatus(e.target.value as OrderStatus)}><option value="">Select allowed status</option>{getAllowedNextStatuses(order.status).map((s) => <option key={s} value={s}>{ORDER_STATUS_LABELS[s]}</option>)}</select></label>{(nextStatus === "cancelled" || nextStatus === "returned") && order.paymentStatus === "paid" && <label className="flex items-center gap-2 text-xs text-ink"><input type="checkbox" checked={refundPayment} onChange={(e) => setRefundPayment(e.target.checked)} />Issue refund for paid order</label>}<textarea className={input} rows={2} placeholder="Timeline note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /><button className={`${primary} w-full`} disabled={!nextStatus} onClick={() => void saveStatus()}>Update status</button></section>
       <section className={`${card} space-y-3 p-5`}><h2 className="font-serif text-xl">Internal notes</h2><textarea rows={4} className={input} value={adminNotes} onChange={(e) => setAdminNotes(e.target.value)} /><button className={secondary} onClick={async () => { if (user) { await updateOrderAdminNotes(order.id, adminNotes, actorFrom(user)); await refresh(); showToast("Internal notes saved."); } }}>Save private notes</button><p className="text-[10px] text-inkMuted">Visible only in this admin panel.</p></section>
     </aside></div>
     <ConfirmDialog open={confirmDelete} title="Delete order?" description={`Permanently delete ${order.id}? Active orders will have item stock restored.`} confirmLabel="Delete order" danger onCancel={() => setConfirmDelete(false)} onConfirm={() => void handleDeleteOrder()} />
@@ -623,13 +643,12 @@ function ReviewsAdmin() {
 }
 
 function SettingsPage() {
-  const { settings, refreshSettings } = useSettings(); const { user } = useAuth(); const { showToast } = useToast(); const [form, setForm] = useState<Settings>(settings); const [error, setError] = useState(""); const [confirmReset, setConfirmReset] = useState(false);
+  const { settings, refreshSettings } = useSettings(); const { user } = useAuth(); const { showToast } = useToast(); const [form, setForm] = useState<Settings>(settings); const [error, setError] = useState("");
   useEffect(() => setForm(settings), [settings]);
   const set = (key: keyof Settings, value: string | number) => setForm((f) => ({ ...f, [key]: value }));
   const save = async (e: FormEvent) => { e.preventDefault(); if (!user) return; try { await updateSettings(form, actorFrom(user)); await refreshSettings(); showToast("Store settings saved."); } catch (e) { setError(e instanceof Error ? e.message : "Could not save settings."); } };
-  const exportData = async () => { const data = await exportAllData(); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = "martin-cortis-demo-data.json"; a.click(); URL.revokeObjectURL(a.href); };
-  const importFile = async (file?: File) => { if (!file) return; try { await importAllData(await file.text()); await refreshSettings(); showToast("Data imported."); } catch (e) { setError(e instanceof Error ? e.message : "Invalid import file."); } };
-  return <><PageTitle title="Settings" subtitle="Store details and demo data controls." /><form onSubmit={(e) => void save(e)} className={`${card} mb-6 grid gap-4 p-5 sm:grid-cols-2`}>
+  const exportData = async () => { const data = await exportAllData(); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = "martin-cortis-backup.json"; a.click(); URL.revokeObjectURL(a.href); };
+  return <><PageTitle title="Settings" subtitle="Store configuration, shipping thresholds, and database export." /><form onSubmit={(e) => void save(e)} className={`${card} mb-6 grid gap-4 p-5 sm:grid-cols-2`}>
     <FormField label="Store name" htmlFor="storeName"><input id="storeName" className={input} value={form.storeName} onChange={(e) => set("storeName", e.target.value)} /></FormField>
     <FormField label="Support email" htmlFor="supportEmail"><input id="supportEmail" type="email" className={input} value={form.supportEmail} onChange={(e) => set("supportEmail", e.target.value)} /></FormField>
     <FormField label="Support phone" htmlFor="supportPhone"><input id="supportPhone" className={input} value={form.supportPhone} onChange={(e) => set("supportPhone", e.target.value)} /></FormField>
@@ -637,10 +656,13 @@ function SettingsPage() {
     <FormField label="Shipping fee (₹)" htmlFor="fee"><input id="fee" min="0" type="number" className={input} value={form.shippingFee} onChange={(e) => set("shippingFee", Number(e.target.value))} /></FormField>
     <FormField label="Low stock threshold" htmlFor="low"><input id="low" min="1" type="number" className={input} value={form.lowStockThreshold} onChange={(e) => set("lowStockThreshold", Number(e.target.value))} /></FormField>
     <div className="sm:col-span-2"><FormField label="Announcement bar (optional)" htmlFor="announcement"><input id="announcement" className={input} value={form.announcement || ""} onChange={(e) => set("announcement", e.target.value)} /></FormField></div>
+    <FormField label="WhatsApp link (optional)" htmlFor="whatsappUrl" hint="Defaults to https://wa.me/919819319689 if left blank."><input id="whatsappUrl" type="url" placeholder="https://wa.me/919819319689" className={input} value={form.whatsappUrl || ""} onChange={(e) => set("whatsappUrl", e.target.value)} /></FormField>
+    <FormField label="Instagram URL (optional)" htmlFor="instagramUrl"><input id="instagramUrl" type="url" placeholder="https://www.instagram.com/yourhandle" className={input} value={form.instagramUrl || ""} onChange={(e) => set("instagramUrl", e.target.value)} /></FormField>
+    <FormField label="Facebook URL (optional)" htmlFor="facebookUrl"><input id="facebookUrl" type="url" placeholder="https://www.facebook.com/yourpage" className={input} value={form.facebookUrl || ""} onChange={(e) => set("facebookUrl", e.target.value)} /></FormField>
+    <FormField label="Twitter / X URL (optional)" htmlFor="twitterUrl"><input id="twitterUrl" type="url" placeholder="https://x.com/yourhandle" className={input} value={form.twitterUrl || ""} onChange={(e) => set("twitterUrl", e.target.value)} /></FormField>
     {error && <p className="text-xs text-rose-700 sm:col-span-2">{error}</p>}<div className="sm:col-span-2"><button type="submit" className={primary}>Save settings</button></div>
   </form>
-  <section id="danger-zone" className={`${card} space-y-4 p-5`}><h2 className="font-serif text-2xl">Demo data</h2><p className="text-xs text-inkMuted">Storage use: {Math.round(getStorageUsageInfo().usedBytes / 1024)} KB of an estimated 5 MB.</p><div className="flex flex-wrap gap-2"><button className={secondary} onClick={() => void exportData()}>Export all data (JSON)</button><label className={`${secondary} cursor-pointer`}>Import data<input className="sr-only" type="file" accept="application/json,.json" onChange={(e) => void importFile(e.target.files?.[0])} /></label><button className={`${button} bg-rose-700 text-white hover:bg-rose-800`} onClick={() => setConfirmReset(true)}>Reset demo data</button></div></section>
-  <ConfirmDialog open={confirmReset} title="Reset demo data?" description="This replaces products, customers, orders, coupons and settings in this browser with the original demo dataset." confirmLabel="Reset data" danger onCancel={() => setConfirmReset(false)} onConfirm={async () => { try { await resetDemoData(); await Promise.all([refreshSettings()]); showToast("Demo data reset."); } catch (e) { showToast(e instanceof Error ? e.message : "Could not reset demo data.", "error"); } setConfirmReset(false); }} />
+  <section id="danger-zone" className={`${card} space-y-4 p-5`}><h2 className="font-serif text-2xl">Database export</h2><p className="text-xs text-inkMuted">Download a JSON snapshot of products, customers, orders, coupons, settings, and activity logs from PostgreSQL.</p><div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={() => void exportData()}>Export store snapshot (JSON)</button></div></section>
   </>;
 }
 

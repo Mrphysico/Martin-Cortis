@@ -7,85 +7,117 @@ import {
 } from "../lib/db";
 import type { SupportConversation } from "../types";
 
-const CONVERSATION_STORAGE_KEY = "mc-support-conversation-id";
+const CONVERSATION_STORAGE_KEY = "mc-support-conversation-v1";
+
+interface StoredSupportRef {
+  id: string;
+  guestToken?: string;
+}
+
+function readStoredRef(storageKey: string): StoredSupportRef | null {
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return null;
+    if (raw.startsWith("{")) {
+      const parsed = JSON.parse(raw) as Partial<StoredSupportRef>;
+      return parsed.id ? { id: parsed.id, guestToken: parsed.guestToken } : null;
+    }
+    return { id: raw };
+  } catch {
+    return null;
+  }
+}
 
 export function SupportChat() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [conversation, setConversation] = useState<SupportConversation | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [guestToken, setGuestToken] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState(user?.name || "");
   const [customerEmail, setCustomerEmail] = useState(user?.email || "");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const storageKey = `${CONVERSATION_STORAGE_KEY}:${user?.id || "guest"}`;
+
   useEffect(() => {
     if (user) {
       setCustomerName(user.name);
-      setCustomerEmail(user.email);
+      if (user.email) setCustomerEmail(user.email);
     }
   }, [user]);
 
-  const loadConversation = useCallback(async (id: string) => {
-    const next = await getSupportConversation(id);
-    setConversation(next);
-    setConversationId(next.id);
-  }, []);
+  const loadConversation = useCallback(
+    async (id: string, token?: string | null) => {
+      const next = await getSupportConversation(id, {
+        isAuthenticated: Boolean(user),
+        guestToken: token
+      });
+      setConversation(next);
+      setConversationId(next.id);
+    },
+    [user]
+  );
 
   useEffect(() => {
-    if (!user) {
-      setConversation(null);
-      setConversationId(null);
-      return;
-    }
+    setConversation(null);
+    setConversationId(null);
+    setGuestToken(null);
     try {
-      const storageKey = `${CONVERSATION_STORAGE_KEY}:${user.id}`;
-      const storedId = window.localStorage.getItem(storageKey);
-      if (storedId) {
-        setConversationId(storedId);
+      const stored = readStoredRef(storageKey);
+      if (stored) {
+        setConversationId(stored.id);
+        setGuestToken(stored.guestToken ?? null);
         setLoading(true);
-        void loadConversation(storedId)
+        void loadConversation(stored.id, stored.guestToken)
           .catch(() => {
             window.localStorage.removeItem(storageKey);
             setConversationId(null);
-            setError("Your previous support chat could not be restored.");
+            setGuestToken(null);
           })
           .finally(() => setLoading(false));
       }
     } catch {
       setError("Support chat storage is unavailable in this browser.");
     }
-  }, [loadConversation, user]);
+  }, [loadConversation, storageKey]);
 
   useEffect(() => {
     if (!open || !conversationId) return;
     const poll = window.setInterval(() => {
-      void loadConversation(conversationId).catch(() => {
+      void loadConversation(conversationId, guestToken).catch(() => {
         setError("Support replies could not be refreshed.");
       });
     }, 5_000);
     return () => window.clearInterval(poll);
-  }, [open, conversationId, loadConversation]);
+  }, [open, conversationId, guestToken, loadConversation]);
 
   const handleStart = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      const next = await createSupportConversation({
-        customerName: customerName.trim(),
-        customerEmail: customerEmail.trim(),
-        message: message.trim()
-      });
+      const next = await createSupportConversation(
+        {
+          customerName: customerName.trim(),
+          customerEmail: customerEmail.trim(),
+          message: message.trim()
+        },
+        Boolean(user)
+      );
       setConversation(next);
       setConversationId(next.id);
+      setGuestToken(next.guestToken ?? null);
       setMessage("");
-      if (user) {
+      try {
         window.localStorage.setItem(
-          `${CONVERSATION_STORAGE_KEY}:${user.id}`,
-          next.id
+          storageKey,
+          JSON.stringify({ id: next.id, guestToken: next.guestToken })
         );
+      } catch {
+        // ignore storage errors
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start support chat.");
@@ -100,7 +132,10 @@ export function SupportChat() {
     setError(null);
     setLoading(true);
     try {
-      const next = await sendCustomerSupportMessage(conversationId, message.trim());
+      const next = await sendCustomerSupportMessage(conversationId, message.trim(), {
+        isAuthenticated: Boolean(user),
+        guestToken
+      });
       setConversation(next);
       setMessage("");
     } catch (err) {
@@ -110,7 +145,17 @@ export function SupportChat() {
     }
   };
 
-  if (!user) return null;
+  const handleNewChat = () => {
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {
+      // ignore
+    }
+    setConversation(null);
+    setConversationId(null);
+    setGuestToken(null);
+    setError(null);
+  };
 
   return (
     <div className="fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
@@ -122,16 +167,31 @@ export function SupportChat() {
           <header className="flex items-center justify-between border-b border-ruleLine bg-ink px-4 py-3 text-newsprint">
             <div>
               <p className="text-sm font-semibold">Martin Cortis Support</p>
-              <p className="text-[10px] text-newsprint/70">We usually reply shortly</p>
+              <p className="text-[10px] text-newsprint/70">
+                {conversation?.status === "resolved"
+                  ? "Resolved • send a message to reopen"
+                  : "We usually reply shortly"}
+              </p>
             </div>
-            <button
-              type="button"
-              aria-label="Close support chat"
-              onClick={() => setOpen(false)}
-              className="px-2 text-xl leading-none text-newsprint/80 hover:text-newsprint"
-            >
-              ×
-            </button>
+            <div className="flex items-center gap-2">
+              {conversation && (
+                <button
+                  type="button"
+                  onClick={handleNewChat}
+                  className="rounded border border-newsprint/30 px-2 py-1 text-[10px] text-newsprint/90 hover:bg-newsprint/10 cursor-pointer"
+                >
+                  New chat
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Close support chat"
+                onClick={() => setOpen(false)}
+                className="px-2 text-xl leading-none text-newsprint/80 hover:text-newsprint cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
           </header>
 
           {error && (
@@ -143,7 +203,7 @@ export function SupportChat() {
           {!conversation ? (
             <form onSubmit={handleStart} className="flex-1 space-y-3 overflow-y-auto p-4">
               <p className="text-xs text-inkMuted">
-                Tell us how we can help. Your conversation will be available to our support team.
+                Tell us how we can help. Our customer desk replies here directly.
               </p>
               <label className="block text-xs">
                 <span className="mb-1 block text-inkMuted">Name</span>
@@ -164,6 +224,7 @@ export function SupportChat() {
                   maxLength={120}
                   value={customerEmail}
                   onChange={(event) => setCustomerEmail(event.target.value)}
+                  placeholder="name@example.com"
                   className="w-full rounded border border-ruleLine bg-newsprintWarm/60 px-3 py-2"
                 />
               </label>
@@ -182,7 +243,7 @@ export function SupportChat() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded bg-rust px-4 py-2.5 text-xs font-semibold text-newsprint hover:bg-rustHover disabled:opacity-50"
+                className="w-full rounded bg-rust px-4 py-2.5 text-xs font-semibold text-newsprint hover:bg-rustHover disabled:opacity-50 cursor-pointer"
               >
                 {loading ? "Starting…" : "Start conversation"}
               </button>
@@ -225,7 +286,7 @@ export function SupportChat() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="rounded bg-ink px-4 text-xs font-semibold text-newsprint disabled:opacity-50"
+                  className="rounded bg-ink px-4 text-xs font-semibold text-newsprint disabled:opacity-50 cursor-pointer"
                 >
                   Send
                 </button>
@@ -239,7 +300,7 @@ export function SupportChat() {
         type="button"
         onClick={() => setOpen((current) => !current)}
         aria-label={open ? "Close support chat" : "Open support chat"}
-        className="ml-auto flex h-14 items-center gap-2 rounded-full bg-rust px-5 text-xs font-semibold text-newsprint shadow-lg hover:bg-rustHover"
+        className="ml-auto flex h-14 items-center gap-2 rounded-full bg-rust px-5 text-xs font-semibold text-newsprint shadow-lg hover:bg-rustHover cursor-pointer"
       >
         <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.42-4.03 8-9 8a9.8 9.8 0 0 1-4-.84L3 21l1.55-4.03A7.5 7.5 0 0 1 3 12c0-4.42 4.03-8 9-8s9 3.58 9 8Z" />

@@ -241,7 +241,8 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
       lowStockThreshold: DEFAULT_STORE_SETTINGS.lowStockThreshold,
       supportEmail: DEFAULT_STORE_SETTINGS.supportEmail,
       supportPhone: DEFAULT_STORE_SETTINGS.supportPhone,
-      announcement: null
+      announcement: null,
+      whatsappUrl: DEFAULT_STORE_SETTINGS.whatsappUrl
     },
     update: {}
   });

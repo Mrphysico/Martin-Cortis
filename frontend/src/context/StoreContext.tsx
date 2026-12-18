@@ -7,7 +7,6 @@ import {
   useState,
   type ReactNode
 } from "react";
-import { GARMENTS } from "../data/garments";
 import { getProductStatus, STORAGE_KEYS } from "../lib/db";
 import { getDefaultSize } from "../lib/format";
 import type { Product, ProductSize } from "../types";
@@ -67,16 +66,7 @@ interface StoreContextValue {
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
-const INITIAL_BAG: BagItem[] = [
-  {
-    id: "alpine-olive-engineered",
-    title: "Alpine Olive Engineered Cargo",
-    price: 2899,
-    size: "32",
-    qty: 1,
-    image: GARMENTS[0].image
-  }
-];
+const INITIAL_BAG: BagItem[] = [];
 
 function readInitialBag(): BagItem[] {
   try {

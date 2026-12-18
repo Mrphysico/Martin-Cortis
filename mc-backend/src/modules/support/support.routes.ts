@@ -1,36 +1,47 @@
 import { Router } from "express";
 import { parseSchema } from "../../lib/validate";
-import { requireAuth } from "../../middleware/auth";
+import { optionalAuth, requireAuth } from "../../middleware/auth";
 import { requireAdmin } from "../../middleware/requireAdmin";
 import {
   createSupportConversation,
   getSupportConversation,
   listSupportConversations,
   sendAdminSupportMessage,
-  sendCustomerSupportMessage
+  sendCustomerSupportMessage,
+  updateSupportConversationStatus
 } from "./support.service";
 import {
   CreateSupportConversationSchema,
-  SendSupportMessageSchema
+  SendSupportMessageSchema,
+  UpdateSupportStatusSchema
 } from "./support.schemas";
 
 export const supportRouter = Router();
 
-supportRouter.use(requireAuth);
+supportRouter.use(optionalAuth);
 
 supportRouter.post("/conversations", async (req, res) => {
   const input = parseSchema(CreateSupportConversationSchema, req.body);
-  res.status(201).json(await createSupportConversation(input, req.user!));
+  res.status(201).json(await createSupportConversation(input, req.user));
 });
 
 supportRouter.get("/conversations/:conversationId", async (req, res) => {
-  res.json(await getSupportConversation(req.params.conversationId, req.user!));
+  const guestToken = req.header("x-support-token");
+  res.json(
+    await getSupportConversation(req.params.conversationId, req.user, guestToken)
+  );
 });
 
 supportRouter.post("/conversations/:conversationId/messages", async (req, res) => {
   const input = parseSchema(SendSupportMessageSchema, req.body);
+  const guestToken = req.header("x-support-token");
   res.json(
-    await sendCustomerSupportMessage(req.params.conversationId, input, req.user!)
+    await sendCustomerSupportMessage(
+      req.params.conversationId,
+      input,
+      req.user,
+      guestToken
+    )
   );
 });
 
@@ -51,6 +62,16 @@ adminSupportRouter.post(
         input,
         req.user!
       )
+    );
+  }
+);
+
+adminSupportRouter.patch(
+  "/conversations/:conversationId/status",
+  async (req, res) => {
+    const input = parseSchema(UpdateSupportStatusSchema, req.body);
+    res.json(
+      await updateSupportConversationStatus(req.params.conversationId, input.status)
     );
   }
 );

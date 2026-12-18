@@ -171,4 +171,58 @@ describe("Auth, Refresh Rotation, and OTP", () => {
     });
     expect(replayRes.status).toBe(400);
   });
+
+  it("supports forgot-password and reset-password with hashed reset codes", async () => {
+    const resetEmail = `reset-${uniqueSuffix}@example.com`;
+    const signup = await request(app).post("/api/auth/signup").send({
+      name: "Reset Rider",
+      email: resetEmail,
+      mobile: `94${String(Math.floor(10000000 + Math.random() * 89999999))}`,
+      password: "OldPassword1"
+    });
+    expect(signup.status).toBe(201);
+    createdUserIds.push(signup.body.user.id);
+
+    const forgotRes = await request(app)
+      .post("/api/auth/forgot-password")
+      .send({ identifier: resetEmail });
+    expect(forgotRes.status).toBe(200);
+    expect(forgotRes.body.ok).toBe(true);
+
+    const challenge = await prisma.otpChallenge.findFirstOrThrow({
+      where: { identifier: resetEmail, channel: "reset-email", consumedAt: null },
+      orderBy: { createdAt: "desc" }
+    });
+    await prisma.otpChallenge.update({
+      where: { id: challenge.id },
+      data: { codeHash: hashOtp(`reset:${resetEmail}`, "778899") }
+    });
+
+    // Reset code must not work on login OTP route
+    const crossUse = await request(app).post("/api/auth/otp/verify").send({
+      identifier: resetEmail,
+      code: "778899"
+    });
+    expect(crossUse.status).toBe(400);
+
+    const resetRes = await request(app).post("/api/auth/reset-password").send({
+      identifier: resetEmail,
+      code: "778899",
+      newPassword: "NewPassword2"
+    });
+    expect(resetRes.status).toBe(200);
+    expect(resetRes.body.ok).toBe(true);
+
+    const oldLogin = await request(app).post("/api/auth/login").send({
+      identifier: resetEmail,
+      password: "OldPassword1"
+    });
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await request(app).post("/api/auth/login").send({
+      identifier: resetEmail,
+      password: "NewPassword2"
+    });
+    expect(newLogin.status).toBe(200);
+  });
 });

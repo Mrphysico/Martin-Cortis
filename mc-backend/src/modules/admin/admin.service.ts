@@ -3,7 +3,10 @@ import type { OrderStatus, Prisma } from "@prisma/client";
 import { PRODUCT_SIZES, type ProductSize } from "../../lib/constants";
 import { hashPassword } from "../../lib/crypto";
 import { HttpError } from "../../lib/errors";
+import { logger } from "../../lib/logger";
+import { notifyOrderStatusChanged } from "../../lib/notifications";
 import { prisma } from "../../lib/prisma";
+import { refundRazorpayPaymentIfLive } from "../payments/razorpay.client";
 import { listAuditLogs, recordAuditLog, type AuditActor } from "../audit/audit.service";
 import { serializeCoupon, type CouponDto } from "../coupons/coupons.service";
 import {
@@ -415,7 +418,31 @@ export async function adminUpdateOrderStatus(
   actor: AuditActor
 ): Promise<OrderDto> {
   const normalizedId = orderId.trim().toUpperCase();
-  return prisma.$transaction(async (tx) => {
+  const existingForRefund = await prisma.order.findUnique({
+    where: { id: normalizedId },
+    select: {
+      id: true,
+      status: true,
+      paymentStatus: true,
+      razorpayPaymentId: true,
+      total: true
+    }
+  });
+  if (!existingForRefund) throw new HttpError(404, "Order not found.");
+
+  if (
+    (nextStatus === "cancelled" || nextStatus === "returned") &&
+    opts.refundPayment &&
+    existingForRefund.paymentStatus === "paid" &&
+    existingForRefund.razorpayPaymentId
+  ) {
+    await refundRazorpayPaymentIfLive(existingForRefund.razorpayPaymentId, {
+      amountRupees: existingForRefund.total,
+      orderId: existingForRefund.id
+    });
+  }
+
+  const updatedDto = await prisma.$transaction(async (tx) => {
     const target = await tx.order.findUnique({
       where: { id: normalizedId },
       include: { items: true }
@@ -496,6 +523,12 @@ export async function adminUpdateOrderStatus(
     });
     return serializeOrder(updated, { includeAdminNotes: true });
   });
+
+  void notifyOrderStatusChanged(updatedDto, opts.note?.trim()).catch((err) => {
+    logger.warn({ err, orderId: updatedDto.id }, "Failed to send order status email");
+  });
+
+  return updatedDto;
 }
 
 export async function adminBulkUpdateOrderStatus(
@@ -1033,6 +1066,10 @@ export async function adminUpdateSettings(
     supportEmail: string;
     supportPhone: string;
     announcement: string | null;
+    whatsappUrl: string | null;
+    instagramUrl: string | null;
+    facebookUrl: string | null;
+    twitterUrl: string | null;
   }>,
   actor: AuditActor
 ): Promise<SettingsDto> {
@@ -1053,6 +1090,18 @@ export async function adminUpdateSettings(
       ...(patch.supportPhone !== undefined ? { supportPhone: patch.supportPhone.trim() } : {}),
       ...(patch.announcement !== undefined
         ? { announcement: patch.announcement?.trim() || null }
+        : {}),
+      ...(patch.whatsappUrl !== undefined
+        ? { whatsappUrl: patch.whatsappUrl?.trim() || null }
+        : {}),
+      ...(patch.instagramUrl !== undefined
+        ? { instagramUrl: patch.instagramUrl?.trim() || null }
+        : {}),
+      ...(patch.facebookUrl !== undefined
+        ? { facebookUrl: patch.facebookUrl?.trim() || null }
+        : {}),
+      ...(patch.twitterUrl !== undefined
+        ? { twitterUrl: patch.twitterUrl?.trim() || null }
         : {})
     };
 
@@ -1067,7 +1116,11 @@ export async function adminUpdateSettings(
             lowStockThreshold: Math.max(1, Math.round(patch.lowStockThreshold ?? 5)),
             supportEmail: (patch.supportEmail ?? "support@martincortis.com").trim(),
             supportPhone: (patch.supportPhone ?? "+91 22 4890 1234").trim(),
-            announcement: patch.announcement?.trim() || null
+            announcement: patch.announcement?.trim() || null,
+            whatsappUrl: patch.whatsappUrl?.trim() || null,
+            instagramUrl: patch.instagramUrl?.trim() || null,
+            facebookUrl: patch.facebookUrl?.trim() || null,
+            twitterUrl: patch.twitterUrl?.trim() || null
           }
         });
 

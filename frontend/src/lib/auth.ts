@@ -117,6 +117,26 @@ export async function otpLoginRequest(
   return data.user;
 }
 
+export async function forgotPasswordRequest(
+  identifier: string
+): Promise<{ ok: boolean; channel: string; expiresInSeconds: number; message: string }> {
+  return apiFetch("/api/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ identifier })
+  });
+}
+
+export async function resetPasswordRequest(payload: {
+  identifier: string;
+  code: string;
+  newPassword: string;
+}): Promise<{ ok: boolean }> {
+  return apiFetch("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
 export async function signupRequest(payload: SignupPayload): Promise<AuthSession> {
   const data = await apiFetch<{ user: AuthSession; accessToken: string }>(
     "/api/auth/signup",

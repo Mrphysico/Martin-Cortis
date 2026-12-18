@@ -56,3 +56,11 @@ export const OtpVerifySchema = z.object({
     .trim()
     .regex(/^\d{6}$/, "Enter the 6-digit verification code.")
 });
+
+export const ForgotPasswordSchema = OtpRequestSchema;
+
+export const ResetPasswordSchema = z.object({
+  identifier: OtpVerifySchema.shape.identifier,
+  code: OtpVerifySchema.shape.code,
+  newPassword: SignupSchema.shape.password
+});

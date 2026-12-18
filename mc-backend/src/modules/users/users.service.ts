@@ -1,5 +1,10 @@
 import type { Address, Prisma, User } from "@prisma/client";
-import { hashPassword, normalizeIndianMobile, verifyPassword } from "../../lib/crypto";
+import {
+  hashPassword,
+  isValidEmail,
+  normalizeIndianMobile,
+  verifyPassword
+} from "../../lib/crypto";
 import { HttpError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 
@@ -70,6 +75,7 @@ export async function updateMyProfile(
   userId: string,
   patch: {
     name?: string;
+    email?: string;
     mobile?: string;
     addresses?: Array<{
       id?: string;
@@ -87,6 +93,22 @@ export async function updateMyProfile(
   return prisma.$transaction(async (tx) => {
     const existing = await tx.user.findUnique({ where: { id: userId } });
     if (!existing) throw new HttpError(404, "User not found.");
+
+    let nextEmail = existing.email;
+    if (patch.email !== undefined) {
+      const normalizedEmail = patch.email.trim().toLowerCase();
+      if (!isValidEmail(normalizedEmail)) {
+        throw new HttpError(400, "Enter a valid email address.");
+      }
+      const conflictEmail = await tx.user.findFirst({
+        where: { email: normalizedEmail, id: { not: userId } },
+        select: { id: true }
+      });
+      if (conflictEmail) {
+        throw new HttpError(409, "Email address is already linked to another account.");
+      }
+      nextEmail = normalizedEmail;
+    }
 
     let nextMobile = existing.mobile;
     if (patch.mobile !== undefined) {
@@ -106,6 +128,7 @@ export async function updateMyProfile(
       where: { id: userId },
       data: {
         ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+        ...(patch.email !== undefined ? { email: nextEmail } : {}),
         ...(patch.mobile !== undefined ? { mobile: nextMobile } : {})
       }
     });

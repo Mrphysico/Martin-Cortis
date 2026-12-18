@@ -10,6 +10,10 @@ export interface SettingsDto {
   supportEmail: string;
   supportPhone: string;
   announcement?: string;
+  whatsappUrl?: string;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  twitterUrl?: string;
 }
 
 export function serializeSettings(row: StoreSettings): SettingsDto {
@@ -20,7 +24,11 @@ export function serializeSettings(row: StoreSettings): SettingsDto {
     lowStockThreshold: row.lowStockThreshold,
     supportEmail: row.supportEmail,
     supportPhone: row.supportPhone,
-    ...(row.announcement ? { announcement: row.announcement } : {})
+    ...(row.announcement ? { announcement: row.announcement } : {}),
+    ...(row.whatsappUrl ? { whatsappUrl: row.whatsappUrl } : {}),
+    ...(row.instagramUrl ? { instagramUrl: row.instagramUrl } : {}),
+    ...(row.facebookUrl ? { facebookUrl: row.facebookUrl } : {}),
+    ...(row.twitterUrl ? { twitterUrl: row.twitterUrl } : {})
   };
 }
 
@@ -35,7 +43,8 @@ export async function getPublicSettings(): Promise<SettingsDto> {
       lowStockThreshold: DEFAULT_STORE_SETTINGS.lowStockThreshold,
       supportEmail: DEFAULT_STORE_SETTINGS.supportEmail,
       supportPhone: DEFAULT_STORE_SETTINGS.supportPhone,
-      announcement: DEFAULT_STORE_SETTINGS.announcement ?? null
+      announcement: DEFAULT_STORE_SETTINGS.announcement ?? null,
+      whatsappUrl: DEFAULT_STORE_SETTINGS.whatsappUrl
     },
     update: {}
   });

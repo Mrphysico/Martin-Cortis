@@ -1,5 +1,11 @@
 import { env } from "./env";
 import { logger } from "./logger";
+import {
+  buildOtpEmail,
+  buildPasswordResetEmail,
+  sendEmail,
+  sendSmsViaMsg91
+} from "./notifications";
 
 export interface OtpDeliveryPayload {
   identifier: string;
@@ -8,38 +14,20 @@ export interface OtpDeliveryPayload {
 }
 
 export async function deliverOtp(payload: OtpDeliveryPayload): Promise<void> {
-  if (payload.channel === "sms" && env.MSG91_AUTH_KEY && env.MSG91_TEMPLATE_ID) {
-    const response = await fetch("https://control.msg91.com/api/v5/flow/", {
-      method: "POST",
-      headers: {
-        authkey: env.MSG91_AUTH_KEY,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        template_id: env.MSG91_TEMPLATE_ID,
-        recipients: [
-          {
-            mobiles: `91${payload.identifier}`,
-            var1: payload.code
-          }
-        ]
-      })
-    });
-
-    if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      logger.error({ status: response.status, body }, "MSG91 OTP delivery failed");
-      throw new Error("Could not deliver verification code via SMS.");
-    }
-    return;
+  if (payload.channel === "sms") {
+    const sent = await sendSmsViaMsg91(payload.identifier, payload.code);
+    if (sent) return;
   }
 
-  if (payload.channel === "email" && env.SES_FROM_EMAIL && env.NODE_ENV === "production") {
-    logger.info(
-      { to: payload.identifier, from: env.SES_FROM_EMAIL },
-      "SES email OTP dispatch requested"
-    );
-    return;
+  if (payload.channel === "email") {
+    const mail = buildOtpEmail(payload.code);
+    const sent = await sendEmail({
+      to: payload.identifier,
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html
+    });
+    if (sent) return;
   }
 
   // Local development / test fallback: log OTP instead of sending external SMS/email.
@@ -50,5 +38,37 @@ export async function deliverOtp(payload: OtpDeliveryPayload): Promise<void> {
       otp: env.NODE_ENV === "production" ? "[SUPPRESSED]" : payload.code
     },
     "OTP generated (local dev delivery)"
+  );
+}
+
+export async function deliverPasswordReset(payload: {
+  identifier: string;
+  channel: "sms" | "email";
+  code: string;
+  resetUrl: string;
+}): Promise<void> {
+  if (payload.channel === "sms") {
+    const sent = await sendSmsViaMsg91(payload.identifier, payload.code);
+    if (sent) return;
+  }
+
+  if (payload.channel === "email") {
+    const mail = buildPasswordResetEmail(payload.code, payload.resetUrl);
+    const sent = await sendEmail({
+      to: payload.identifier,
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html
+    });
+    if (sent) return;
+  }
+
+  logger.info(
+    {
+      channel: payload.channel,
+      identifier: payload.identifier,
+      code: env.NODE_ENV === "production" ? "[SUPPRESSED]" : payload.code
+    },
+    "Password reset code generated (local dev delivery)"
   );
 }

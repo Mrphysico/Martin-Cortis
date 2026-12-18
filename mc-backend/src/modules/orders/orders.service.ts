@@ -2,8 +2,11 @@ import type { Order, OrderItem, OrderTimelineEntry, Prisma } from "@prisma/clien
 import { DEFAULT_STORE_SETTINGS } from "../../lib/constants";
 import { normalizeIndianMobile, isValidEmail } from "../../lib/crypto";
 import { HttpError } from "../../lib/errors";
+import { logger } from "../../lib/logger";
+import { notifyOrderPlaced, notifyOrderStatusChanged } from "../../lib/notifications";
 import { prisma } from "../../lib/prisma";
 import { validateCouponWithDb } from "../coupons/coupons.service";
+import { refundRazorpayPaymentIfLive } from "../payments/razorpay.client";
 import type { AddressDto } from "../users/users.service";
 
 export interface OrderItemDto {
@@ -155,7 +158,7 @@ export async function createOrderForUser(
     `${a.productId}:${a.size}`.localeCompare(`${b.productId}:${b.size}`)
   );
 
-  return prisma.$transaction(
+  const createdOrder = await prisma.$transaction(
     async (tx) => {
     const user = await tx.user.findUnique({ where: { id: userId } });
     if (!user) throw new HttpError(404, "User not found.");
@@ -393,6 +396,12 @@ export async function createOrderForUser(
   },
   { maxWait: 10_000, timeout: 15_000 }
   );
+
+  void notifyOrderPlaced(createdOrder).catch((err) => {
+    logger.warn({ err, orderId: createdOrder.id }, "Failed to send order confirmation email");
+  });
+
+  return createdOrder;
 }
 
 export async function listMyOrders(userId: string): Promise<OrderDto[]> {
@@ -428,7 +437,31 @@ export async function cancelMyOrder(
   reason?: string
 ): Promise<OrderDto> {
   const normalizedId = orderId.trim().toUpperCase();
-  return prisma.$transaction(async (tx) => {
+  const existingTarget = await prisma.order.findFirst({
+    where: { id: normalizedId, userId },
+    select: {
+      id: true,
+      status: true,
+      paymentStatus: true,
+      razorpayPaymentId: true,
+      total: true
+    }
+  });
+  if (!existingTarget) {
+    throw new HttpError(404, "Order not found.");
+  }
+  if (existingTarget.status !== "placed" && existingTarget.status !== "confirmed") {
+    throw new HttpError(400, "This order can no longer be cancelled.");
+  }
+
+  if (existingTarget.paymentStatus === "paid" && existingTarget.razorpayPaymentId) {
+    await refundRazorpayPaymentIfLive(existingTarget.razorpayPaymentId, {
+      amountRupees: existingTarget.total,
+      orderId: existingTarget.id
+    });
+  }
+
+  const cancelled = await prisma.$transaction(async (tx) => {
     const target = await tx.order.findFirst({
       where: { id: normalizedId, userId },
       include: { items: true }
@@ -477,6 +510,14 @@ export async function cancelMyOrder(
     });
     return serializeOrder(updated, { includeAdminNotes: false });
   });
+
+  void notifyOrderStatusChanged(cancelled, reason?.trim() || "Cancelled by customer").catch(
+    (err) => {
+      logger.warn({ err, orderId: cancelled.id }, "Failed to send cancellation email");
+    }
+  );
+
+  return cancelled;
 }
 
 export async function requestReturnMyOrder(

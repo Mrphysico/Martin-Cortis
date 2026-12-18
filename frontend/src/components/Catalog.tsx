@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CATEGORY_LINKS } from "../data/garments";
+import { ALL_PRODUCT_SIZES, CATEGORY_LINKS } from "../data/garments";
+import type { ProductReviewRanking, ProductSize } from "../types";
 import { useProducts } from "../context/ProductsContext";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
@@ -13,13 +14,12 @@ import {
   listProductReviewRanking,
   REVIEW_CHANGE_EVENT
 } from "../lib/db";
-import type { ProductReviewRanking } from "../types";
 import { GarmentCard } from "./GarmentCard";
 
 const HOME_FEATURED_LIMIT = 16;
 
 export function Catalog() {
-  const { publishedProducts } = useProducts();
+  const { publishedProducts, loading, error, refreshProducts } = useProducts();
   const { settings } = useSettings();
   const { headerSearchQuery, setHeaderSearchQuery } = useStore();
   const [selectedWaist, setSelectedWaist] = useState<WaistFilter>("All");
@@ -186,11 +186,16 @@ export function Catalog() {
               className="px-2.5 py-2 rounded bg-newsprint border border-ruleLine text-xs text-ink focus:outline-none focus:border-ink cursor-pointer"
             >
               <option value="All">All Sizes</option>
-              <option value="28">28"</option>
-              <option value="30">30"</option>
-              <option value="32">32"</option>
-              <option value="34">34"</option>
-              <option value="36">36"</option>
+              {ALL_PRODUCT_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size}"
+                </option>
+              ))}
+              {(["S", "M", "L", "XL"] as ProductSize[]).map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -218,36 +223,73 @@ export function Catalog() {
         </div>
       </div>
 
-      {/* Garment Grid */}
-      <div
-        id="products-grid"
-        className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-9"
-      >
-        {displayedProducts.map((item) => (
-          <GarmentCard key={item.id} item={item} />
-        ))}
-      </div>
+      {loading && publishedProducts.length === 0 ? (
+        <div className="mt-8 py-14 text-center text-xs text-inkMuted">
+          Loading ready-to-ship garments…
+        </div>
+      ) : error && publishedProducts.length === 0 ? (
+        <div className="mt-8 py-14 px-6 text-center border border-ruleLine rounded bg-newsprintWarm/50 space-y-3">
+          <p className="font-serif text-2xl text-ink">Unable to load catalog</p>
+          <p className="text-xs text-inkMuted">{error}</p>
+          <button
+            type="button"
+            onClick={() => void refreshProducts()}
+            className="px-4 py-2 rounded bg-rust text-newsprint text-xs font-medium cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Garment Grid */}
+          <div
+            id="products-grid"
+            className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-9"
+          >
+            {displayedProducts.map((item) => (
+              <GarmentCard key={item.id} item={item} />
+            ))}
+          </div>
 
-      {/* Empty Filter State */}
-      <div
-        id="empty-state"
-        className={`${
-          displayedProducts.length === 0 ? "" : "hidden "
-        }mt-8 py-14 px-6 text-center border border-ruleLine rounded bg-newsprintWarm/50 space-y-3`}
-      >
-        <p className="font-serif text-2xl text-ink">No garments match your current filter</p>
-        <p className="text-xs text-inkMuted">
-          Reset your waist size or search query to view all ready-to-dispatch pieces.
-        </p>
-        <button
-          id="reset-filters-btn"
-          type="button"
-          onClick={resetAllFilters}
-          className="px-4 py-2 rounded bg-rust text-newsprint text-xs font-medium cursor-pointer"
-        >
-          Reset All Filters
-        </button>
-      </div>
+          {filteredProducts.length > HOME_FEATURED_LIMIT && (
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs">
+              <span className="text-inkMuted">
+                Showing top {HOME_FEATURED_LIMIT} of {filteredProducts.length} pieces. Browse full collections:
+              </span>
+              {CATEGORY_LINKS.map((cat) => (
+                <Link
+                  key={cat.slug}
+                  to={cat.path}
+                  className="px-3.5 py-1.5 rounded border border-ruleLine hover:border-ink text-ink font-medium"
+                >
+                  {cat.label} &rarr;
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {/* Empty Filter State */}
+          <div
+            id="empty-state"
+            className={`${
+              displayedProducts.length === 0 ? "" : "hidden "
+            }mt-8 py-14 px-6 text-center border border-ruleLine rounded bg-newsprintWarm/50 space-y-3`}
+          >
+            <p className="font-serif text-2xl text-ink">No garments match your current filter</p>
+            <p className="text-xs text-inkMuted">
+              Reset your waist size or search query to view all ready-to-dispatch pieces.
+            </p>
+            <button
+              id="reset-filters-btn"
+              type="button"
+              onClick={resetAllFilters}
+              className="px-4 py-2 rounded bg-rust text-newsprint text-xs font-medium cursor-pointer"
+            >
+              Reset All Filters
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

@@ -39,6 +39,7 @@ export async function updateUserProfile(
   userId: string,
   patch: {
     name?: string;
+    email?: string;
     mobile?: string;
     password?: string;
     currentPassword?: string;
@@ -63,6 +64,7 @@ export async function updateUserProfile(
     auth: true,
     body: JSON.stringify({
       ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.email !== undefined ? { email: patch.email } : {}),
       ...(patch.mobile !== undefined ? { mobile: patch.mobile } : {}),
       ...(patch.addresses !== undefined ? { addresses: patch.addresses } : {})
     })

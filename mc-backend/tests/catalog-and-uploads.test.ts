@@ -65,6 +65,31 @@ describe("Health, Products, Settings, Coupons & Admin Image Uploads", () => {
       .send({ code: "WELCOME10", subtotal: 500 });
     expect(couponLow.status).toBe(200);
     expect(couponLow.body.valid).toBe(false);
+
+    const patchSettings = await request(app)
+      .patch("/api/admin/settings")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        whatsappUrl: "https://wa.me/919820000001",
+        instagramUrl: "https://www.instagram.com/martincortis",
+        facebookUrl: "https://www.facebook.com/martincortis",
+        twitterUrl: "https://x.com/martincortis"
+      });
+    expect(patchSettings.status).toBe(200);
+    expect(patchSettings.body.instagramUrl).toBe("https://www.instagram.com/martincortis");
+
+    const resetSocial = await request(app)
+      .patch("/api/admin/settings")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        whatsappUrl: "https://wa.me/919819319689",
+        instagramUrl: "",
+        facebookUrl: "",
+        twitterUrl: ""
+      });
+    expect(resetSocial.status).toBe(200);
+    expect(resetSocial.body.whatsappUrl).toBe("https://wa.me/919819319689");
+    expect(resetSocial.body.instagramUrl).toBeUndefined();
   });
 
   it("uploads product images, creates/duplicates unpublished product hidden from storefront, and updates inventory", async () => {

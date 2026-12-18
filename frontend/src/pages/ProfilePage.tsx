@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { validatePassword } from "../lib/auth";
+import { isValidEmail, validatePassword } from "../lib/auth";
 import {
   createMyAddressRequest,
   deleteMyAddressRequest,
@@ -10,19 +10,21 @@ import {
   updateMyAddressRequest,
   updateUserProfile
 } from "../lib/db";
-import type { User } from "../types";
+import type { Address, User } from "../types";
 
 export function ProfilePage() {
   const { user, refreshSession } = useAuth();
   const [record, setRecord] = useState<User | null>(null);
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [mobile, setMobile] = useState("");
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [profileErr, setProfileErr] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Add address form
+  // Add / edit address form
   const [showAddrForm, setShowAddrForm] = useState(false);
+  const [editingAddrId, setEditingAddrId] = useState<string | null>(null);
   const [addrName, setAddrName] = useState("");
   const [addrMobile, setAddrMobile] = useState("");
   const [addrLine1, setAddrLine1] = useState("");
@@ -31,6 +33,7 @@ export function ProfilePage() {
   const [addrState, setAddrState] = useState("");
   const [addrPincode, setAddrPincode] = useState("");
   const [addrErr, setAddrErr] = useState<string | null>(null);
+  const [savingAddr, setSavingAddr] = useState(false);
 
   // Change password
   const [currentPassword, setCurrentPassword] = useState("");
@@ -52,9 +55,10 @@ export function ProfilePage() {
       if (!res) return;
       setRecord(res);
       setName(res.name);
-      setMobile(res.mobile);
+      setEmail(res.email || "");
+      setMobile(res.mobile || "");
       setAddrName(res.name);
-      setAddrMobile(res.mobile);
+      setAddrMobile(res.mobile || "");
     });
   }, [user]);
 
@@ -69,14 +73,24 @@ export function ProfilePage() {
       nameRef.current?.focus();
       return;
     }
-    if (normalizeMobileDigits(mobile) === null) {
+    const trimmedEmail = email.trim();
+    if (trimmedEmail && !isValidEmail(trimmedEmail)) {
+      setProfileErr("Enter a valid email address.");
+      return;
+    }
+    const trimmedMobile = mobile.trim();
+    if (trimmedMobile && normalizeMobileDigits(trimmedMobile) === null) {
       setProfileErr("Enter a valid 10-digit Indian mobile number.");
       return;
     }
 
     setSavingProfile(true);
     try {
-      const updated = await updateUserProfile(user.id, { name, mobile });
+      const updated = await updateUserProfile(user.id, {
+        name,
+        ...(trimmedEmail ? { email: trimmedEmail } : {}),
+        ...(trimmedMobile ? { mobile: trimmedMobile } : {})
+      });
       setRecord(updated);
       refreshSession();
       setProfileMsg("Profile updated.");
@@ -87,7 +101,32 @@ export function ProfilePage() {
     }
   };
 
-  const handleAddAddress = async (e: FormEvent<HTMLFormElement>) => {
+  const resetAddrForm = () => {
+    setEditingAddrId(null);
+    setAddrName(record?.name || user.name);
+    setAddrMobile(record?.mobile || user.mobile || "");
+    setAddrLine1("");
+    setAddrLine2("");
+    setAddrCity("");
+    setAddrState("");
+    setAddrPincode("");
+    setAddrErr(null);
+  };
+
+  const startEditAddress = (addr: Address) => {
+    setEditingAddrId(addr.id);
+    setAddrName(addr.fullName);
+    setAddrMobile(addr.mobile);
+    setAddrLine1(addr.line1);
+    setAddrLine2(addr.line2 || "");
+    setAddrCity(addr.city);
+    setAddrState(addr.state);
+    setAddrPincode(addr.pincode);
+    setAddrErr(null);
+    setShowAddrForm(true);
+  };
+
+  const handleSaveAddress = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setAddrErr(null);
     if (!addrName.trim() || !addrLine1.trim() || !addrCity.trim() || !addrState.trim()) {
@@ -105,27 +144,38 @@ export function ProfilePage() {
     }
 
     const currentAddresses = record?.addresses || [];
+    setSavingAddr(true);
     try {
-      await createMyAddressRequest({
-        fullName: addrName.trim(),
-        mobile: normMob,
-        line1: addrLine1.trim(),
-        line2: addrLine2.trim() || undefined,
-        city: addrCity.trim(),
-        state: addrState.trim(),
-        pincode: addrPincode.trim(),
-        isDefault: currentAddresses.length === 0
-      });
+      if (editingAddrId) {
+        await updateMyAddressRequest(editingAddrId, {
+          fullName: addrName.trim(),
+          mobile: normMob,
+          line1: addrLine1.trim(),
+          line2: addrLine2.trim() || undefined,
+          city: addrCity.trim(),
+          state: addrState.trim(),
+          pincode: addrPincode.trim()
+        });
+      } else {
+        await createMyAddressRequest({
+          fullName: addrName.trim(),
+          mobile: normMob,
+          line1: addrLine1.trim(),
+          line2: addrLine2.trim() || undefined,
+          city: addrCity.trim(),
+          state: addrState.trim(),
+          pincode: addrPincode.trim(),
+          isDefault: currentAddresses.length === 0
+        });
+      }
       const updated = await getUserById(user.id);
       if (updated) setRecord(updated);
-      setAddrLine1("");
-      setAddrLine2("");
-      setAddrCity("");
-      setAddrState("");
-      setAddrPincode("");
+      resetAddrForm();
       setShowAddrForm(false);
     } catch (err) {
       setAddrErr(err instanceof Error ? err.message : "Could not save address.");
+    } finally {
+      setSavingAddr(false);
     }
   };
 
@@ -139,6 +189,10 @@ export function ProfilePage() {
   const handleDeleteAddress = async (id: string) => {
     if (!record) return;
     await deleteMyAddressRequest(id);
+    if (editingAddrId === id) {
+      resetAddrForm();
+      setShowAddrForm(false);
+    }
     const updated = await getUserById(user.id);
     if (updated) setRecord(updated);
   };
@@ -180,6 +234,8 @@ export function ProfilePage() {
       setSavingPw(false);
     }
   };
+
+  const recoveryIdentifier = (record?.email || user.email || record?.mobile || user.mobile || "").trim();
 
   return (
     <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 space-y-8">
@@ -240,6 +296,7 @@ export function ProfilePage() {
               type="tel"
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
+              placeholder="9876543210"
               className="w-full px-3.5 py-2.5 rounded bg-newsprintWarm/60 border border-ruleLine text-xs text-ink focus:outline-none focus:border-ink"
             />
           </div>
@@ -250,9 +307,10 @@ export function ProfilePage() {
             <input
               id="prof-email"
               type="email"
-              value={record?.email || user.email}
-              disabled
-              className="w-full px-3.5 py-2.5 rounded bg-newsprintDeep/50 border border-ruleLine text-xs text-inkMuted cursor-not-allowed"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="w-full px-3.5 py-2.5 rounded bg-newsprintWarm/60 border border-ruleLine text-xs text-ink focus:outline-none focus:border-ink"
             />
           </div>
         </div>
@@ -271,7 +329,15 @@ export function ProfilePage() {
           <h2 className="font-serif text-2xl text-ink">Saved Addresses</h2>
           <button
             type="button"
-            onClick={() => setShowAddrForm((v) => !v)}
+            onClick={() => {
+              if (showAddrForm) {
+                setShowAddrForm(false);
+                resetAddrForm();
+              } else {
+                resetAddrForm();
+                setShowAddrForm(true);
+              }
+            }}
             className="text-xs text-rust underline underline-offset-4 cursor-pointer"
           >
             {showAddrForm ? "Cancel" : "+ Add Address"}
@@ -279,7 +345,10 @@ export function ProfilePage() {
         </div>
 
         {showAddrForm && (
-          <form onSubmit={handleAddAddress} noValidate className="p-4 rounded border border-ruleLine bg-newsprintWarm/40 space-y-3">
+          <form onSubmit={handleSaveAddress} noValidate className="p-4 rounded border border-ruleLine bg-newsprintWarm/40 space-y-3">
+            <p className="text-xs font-semibold text-ink">
+              {editingAddrId ? "Edit Address" : "New Delivery Address"}
+            </p>
             {addrErr && (
               <div role="alert" className="text-xs text-[#8A3912] bg-[#F7EAD9] border border-[#DFC09C] p-2.5 rounded">
                 {addrErr}
@@ -344,12 +413,27 @@ export function ProfilePage() {
                 className="px-3 py-2 rounded bg-newsprint border border-ruleLine text-xs"
               />
             </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded bg-ink text-newsprint text-xs font-medium cursor-pointer"
-            >
-              Save Address
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="submit"
+                disabled={savingAddr}
+                className="px-4 py-2 rounded bg-ink text-newsprint text-xs font-medium cursor-pointer disabled:opacity-50"
+              >
+                {savingAddr ? "Saving..." : editingAddrId ? "Update Address" : "Save Address"}
+              </button>
+              {editingAddrId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAddrForm();
+                    setShowAddrForm(false);
+                  }}
+                  className="px-4 py-2 rounded border border-ruleLine text-xs text-ink cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
         )}
 
@@ -381,6 +465,13 @@ export function ProfilePage() {
                   </p>
                 </div>
                 <div className="pt-2 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => startEditAddress(addr)}
+                    className="underline text-rust cursor-pointer"
+                  >
+                    Edit
+                  </button>
                   {!addr.isDefault && (
                     <button
                       type="button"
@@ -410,9 +501,17 @@ export function ProfilePage() {
         noValidate
         className="bg-newsprint border border-ruleLine rounded p-6 space-y-4"
       >
-        <h2 className="font-serif text-2xl text-ink border-b border-ruleLine pb-3">
-          Change Password
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ruleLine pb-3">
+          <h2 className="font-serif text-2xl text-ink">Change Password</h2>
+          {recoveryIdentifier && (
+            <Link
+              to={`/forgot-password?identifier=${encodeURIComponent(recoveryIdentifier)}`}
+              className="text-xs text-rust underline underline-offset-4"
+            >
+              Set / reset via 6-digit code
+            </Link>
+          )}
+        </div>
         {pwMsg && (
           <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded">
             {pwMsg}

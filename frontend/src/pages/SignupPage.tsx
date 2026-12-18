@@ -312,7 +312,24 @@ export function SignupPage() {
                 aria-describedby={termsError ? "signup-terms-error" : undefined}
                 className="mt-0.5 w-4 h-4 accent-[#B54A1C] rounded cursor-pointer"
               />
-              <span>I agree to the Terms and Privacy Policy</span>
+              <span>
+                I agree to the{" "}
+                <Link
+                  to="/terms"
+                  onClick={(e) => e.stopPropagation()}
+                  className="underline underline-offset-2 text-ink hover:text-rust"
+                >
+                  Terms
+                </Link>{" "}
+                and{" "}
+                <Link
+                  to="/privacy"
+                  onClick={(e) => e.stopPropagation()}
+                  className="underline underline-offset-2 text-ink hover:text-rust"
+                >
+                  Privacy Policy
+                </Link>
+              </span>
             </label>
             {termsError && (
               <p id="signup-terms-error" className="mt-1 text-xs text-[#8A3912]">

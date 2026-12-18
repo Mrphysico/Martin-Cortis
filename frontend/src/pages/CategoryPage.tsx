@@ -29,7 +29,7 @@ export function CategoryPage() {
   const slug = pathname.replace(/^\//, "") as CategorySlug;
   const meta = CATEGORY_META[slug];
 
-  const { publishedProducts } = useProducts();
+  const { publishedProducts, loading, error, refreshProducts } = useProducts();
   const { settings } = useSettings();
   const { headerSearchQuery, setHeaderSearchQuery } = useStore();
   const [selectedWaist, setSelectedWaist] = useState<WaistFilter>("All");
@@ -299,54 +299,74 @@ export function CategoryPage() {
         </div>
       </div>
 
-      {/* Garment Grid */}
-      <div
-        id="products-grid"
-        className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-9"
-      >
-        {visibleProducts.map((item) => (
-          <GarmentCard key={item.id} item={item} />
-        ))}
-      </div>
+      {loading && publishedProducts.length === 0 ? (
+        <div className="mt-8 py-14 text-center text-xs text-inkMuted">
+          Loading collection…
+        </div>
+      ) : error && publishedProducts.length === 0 ? (
+        <div className="mt-8 py-14 px-6 text-center border border-ruleLine rounded bg-newsprintWarm/50 space-y-3">
+          <p className="font-serif text-2xl text-ink">Unable to load collection</p>
+          <p className="text-xs text-inkMuted">{error}</p>
+          <button
+            type="button"
+            onClick={() => void refreshProducts()}
+            className="px-4 py-2 rounded bg-rust text-newsprint text-xs font-medium cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Garment Grid */}
+          <div
+            id="products-grid"
+            className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-9"
+          >
+            {visibleProducts.map((item) => (
+              <GarmentCard key={item.id} item={item} />
+            ))}
+          </div>
 
-      {hasMore && (
-        <div
-          ref={loadMoreRef}
-          className="mt-10 flex min-h-16 items-center justify-center"
-          aria-live="polite"
-        >
-          {loadingMore && (
-            <div className="flex items-center gap-3 text-xs text-inkMuted">
-              <span
-                aria-hidden="true"
-                className="h-5 w-5 animate-spin rounded-full border-2 border-ruleLine border-t-rust"
-              />
-              Loading more garments…
+          {hasMore && (
+            <div
+              ref={loadMoreRef}
+              className="mt-10 flex min-h-16 items-center justify-center"
+              aria-live="polite"
+            >
+              {loadingMore && (
+                <div className="flex items-center gap-3 text-xs text-inkMuted">
+                  <span
+                    aria-hidden="true"
+                    className="h-5 w-5 animate-spin rounded-full border-2 border-ruleLine border-t-rust"
+                  />
+                  Loading more garments…
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
 
-      {/* Empty Filter State */}
-      <div
-        id="empty-state"
-        className={`${
-          filteredProducts.length === 0 ? "" : "hidden "
-        }mt-8 py-14 px-6 text-center border border-ruleLine rounded bg-newsprintWarm/50 space-y-3`}
-      >
-        <p className="font-serif text-2xl text-ink">No garments match your current filter</p>
-        <p className="text-xs text-inkMuted">
-          Reset your waist size or search query to view all ready-to-dispatch pieces.
-        </p>
-        <button
-          id="reset-filters-btn"
-          type="button"
-          onClick={resetCategoryFilters}
-          className="px-4 py-2 rounded bg-rust text-newsprint text-xs font-medium cursor-pointer"
-        >
-          Reset All Filters
-        </button>
-      </div>
+          {/* Empty Filter State */}
+          <div
+            id="empty-state"
+            className={`${
+              filteredProducts.length === 0 ? "" : "hidden "
+            }mt-8 py-14 px-6 text-center border border-ruleLine rounded bg-newsprintWarm/50 space-y-3`}
+          >
+            <p className="font-serif text-2xl text-ink">No garments match your current filter</p>
+            <p className="text-xs text-inkMuted">
+              Reset your waist size or search query to view all ready-to-dispatch pieces.
+            </p>
+            <button
+              id="reset-filters-btn"
+              type="button"
+              onClick={resetCategoryFilters}
+              className="px-4 py-2 rounded bg-rust text-newsprint text-xs font-medium cursor-pointer"
+            >
+              Reset All Filters
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

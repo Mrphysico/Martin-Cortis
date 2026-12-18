@@ -19,6 +19,7 @@ interface ProductsContextValue {
   products: Product[];
   publishedProducts: Product[];
   loading: boolean;
+  error: string | null;
   refreshProducts: () => Promise<void>;
 }
 
@@ -27,11 +28,21 @@ const ProductsContext = createContext<ProductsContextValue | null>(null);
 export function ProductsProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>(() => readProductsSync());
   const [loading, setLoading] = useState<boolean>(() => readProductsSync().length === 0);
+  const [error, setError] = useState<string | null>(null);
 
   const refreshProducts = useCallback(async () => {
-    const items = await listProducts();
-    setProducts(items);
-    setLoading(false);
+    setLoading(true);
+    try {
+      const items = await listProducts();
+      setProducts(items);
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not load catalog from server."
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -40,10 +51,15 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
       .then((items) => {
         if (!active) return;
         setProducts(items);
+        setError(null);
         setLoading(false);
       })
-      .catch(() => {
-        if (active) setLoading(false);
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "Could not load catalog from server."
+        );
+        setLoading(false);
       });
 
     const handleStorage = (e: StorageEvent) => {
@@ -79,7 +95,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   return (
     <ProductsContext.Provider
-      value={{ products, publishedProducts, loading, refreshProducts }}
+      value={{ products, publishedProducts, loading, error, refreshProducts }}
     >
       {children}
     </ProductsContext.Provider>

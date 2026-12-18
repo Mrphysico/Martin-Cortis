@@ -72,5 +72,45 @@ describe("Customer support chat", () => {
     ).set("Authorization", `Bearer ${accessToken}`);
     expect(customerView.status).toBe(200);
     expect(customerView.body.messages.at(-1)?.sender).toBe("admin");
+
+    const statusUpdate = await request(app)
+      .patch(`/api/admin/support/conversations/${conversationId}/status`)
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ status: "resolved" });
+    expect(statusUpdate.status).toBe(200);
+    expect(statusUpdate.body.status).toBe("resolved");
+  });
+
+  it("allows guest visitors to start and continue a support chat with guestToken", async () => {
+    const guestEmail = `guest-${uniqueSuffix}@example.com`;
+    const guestCreate = await request(app).post("/api/support/conversations").send({
+      customerName: "Guest Visitor",
+      customerEmail: guestEmail,
+      message: "Do you ship to Bengaluru?"
+    });
+    expect(guestCreate.status).toBe(201);
+    expect(guestCreate.body.guestToken).toBeTruthy();
+
+    const guestConvId = guestCreate.body.id as string;
+    const guestToken = guestCreate.body.guestToken as string;
+
+    try {
+      const noToken = await request(app).get(`/api/support/conversations/${guestConvId}`);
+      expect(noToken.status).toBe(404);
+
+      const withToken = await request(app)
+        .get(`/api/support/conversations/${guestConvId}`)
+        .set("x-support-token", guestToken);
+      expect(withToken.status).toBe(200);
+
+      const guestReply = await request(app)
+        .post(`/api/support/conversations/${guestConvId}/messages`)
+        .set("x-support-token", guestToken)
+        .send({ message: "Need waist 32 sizing advice." });
+      expect(guestReply.status).toBe(200);
+      expect(guestReply.body.messages).toHaveLength(2);
+    } finally {
+      await prisma.chatConversation.deleteMany({ where: { id: guestConvId } });
+    }
   });
 });

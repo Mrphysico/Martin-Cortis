@@ -130,6 +130,10 @@ export interface Settings {
   supportEmail: string;
   supportPhone: string;
   announcement?: string;
+  whatsappUrl?: string;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  twitterUrl?: string;
 }
 
 export interface ActivityLog {
@@ -173,6 +177,7 @@ export interface SupportConversation {
   createdAt: string;
   updatedAt: string;
   messages: SupportMessage[];
+  guestToken?: string;
 }
 
 export interface Review {

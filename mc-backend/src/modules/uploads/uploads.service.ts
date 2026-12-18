@@ -2,6 +2,7 @@ import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
 import { z } from "zod";
+import { signAwsRequest } from "../../lib/awsSigV4";
 import { env } from "../../lib/env";
 import { HttpError } from "../../lib/errors";
 
@@ -21,26 +22,44 @@ const EXT_MAP: Record<string, string> = {
 
 export const UPLOADS_DIR = path.resolve(process.cwd(), "uploads");
 
+function isS3Configured(): boolean {
+  return Boolean(
+    env.S3_BUCKET &&
+      env.S3_REGION &&
+      env.AWS_ACCESS_KEY_ID &&
+      env.AWS_SECRET_ACCESS_KEY
+  );
+}
+
 export function getCloudinarySignature() {
-  if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
+  if (env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET) {
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "martin-cortis/products";
+    const toSign = `folder=${folder}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET}`;
+    const signature = crypto.createHash("sha1").update(toSign).digest("hex");
+
     return {
-      mode: "local" as const,
+      mode: "cloudinary" as const,
+      cloudName: env.CLOUDINARY_CLOUD_NAME,
+      apiKey: env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder,
+      signature
+    };
+  }
+
+  if (isS3Configured()) {
+    return {
+      mode: "s3" as const,
+      bucket: env.S3_BUCKET,
+      region: env.S3_REGION,
       uploadEndpoint: "/api/admin/uploads"
     };
   }
 
-  const timestamp = Math.floor(Date.now() / 1000);
-  const folder = "martin-cortis/products";
-  const toSign = `folder=${folder}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET}`;
-  const signature = crypto.createHash("sha1").update(toSign).digest("hex");
-
   return {
-    mode: "cloudinary" as const,
-    cloudName: env.CLOUDINARY_CLOUD_NAME,
-    apiKey: env.CLOUDINARY_API_KEY,
-    timestamp,
-    folder,
-    signature
+    mode: "local" as const,
+    uploadEndpoint: "/api/admin/uploads"
   };
 }
 
@@ -79,9 +98,40 @@ export async function uploadProductImage(dataUrl: string): Promise<{ url: string
     }
   }
 
-  await fs.mkdir(UPLOADS_DIR, { recursive: true });
   const ext = EXT_MAP[mime] || "jpg";
   const fileName = `${crypto.randomUUID()}.${ext}`;
+
+  if (isS3Configured()) {
+    const key = `products/${fileName}`;
+    const objectUrl = `https://${env.S3_BUCKET}.s3.${env.S3_REGION}.amazonaws.com/${key}`;
+    const headers = signAwsRequest({
+      method: "PUT",
+      url: objectUrl,
+      service: "s3",
+      region: env.S3_REGION,
+      accessKeyId: env.AWS_ACCESS_KEY_ID,
+      secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+      sessionToken: env.AWS_SESSION_TOKEN || undefined,
+      body: buffer,
+      headers: {
+        "content-type": mime,
+        "cache-control": "public, max-age=31536000, immutable"
+      }
+    });
+
+    const response = await fetch(objectUrl, {
+      method: "PUT",
+      headers,
+      body: new Uint8Array(buffer)
+    });
+
+    if (!response.ok) {
+      throw new HttpError(502, "S3 image upload failed.");
+    }
+    return { url: objectUrl };
+  }
+
+  await fs.mkdir(UPLOADS_DIR, { recursive: true });
   await fs.writeFile(path.join(UPLOADS_DIR, fileName), buffer);
 
   return { url: `/uploads/${fileName}` };

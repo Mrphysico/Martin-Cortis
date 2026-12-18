@@ -38,7 +38,6 @@ export function LoginPage() {
   const [submitted, setSubmitted] = useState(false);
 
   const [formError, setFormError] = useState<string | null>(null);
-  const [resetMessage, setResetMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // One-Time Code flow
@@ -91,7 +90,6 @@ export function LoginPage() {
     e.preventDefault();
     setSubmitted(true);
     setFormError(null);
-    setResetMessage(null);
 
     const idErr = validateIdentifier(identifier);
     const pwErr = !password ? "Enter your password." : null;
@@ -120,7 +118,6 @@ export function LoginPage() {
 
   const handleOpenOtp = async () => {
     setFormError(null);
-    setResetMessage(null);
     setIdentifierTouched(true);
     const idErr = validateIdentifier(identifier);
     if (idErr) {
@@ -188,12 +185,6 @@ export function LoginPage() {
           >
             {formError}
           </div>
-        )}
-
-        {resetMessage && (
-          <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded">
-            {resetMessage}
-          </p>
         )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -267,16 +258,13 @@ export function LoginPage() {
               <span>Remember me</span>
             </label>
 
-            <button
-              type="button"
-              onClick={() => {
-                setFormError(null);
-                setResetMessage("Reset link sent if the account exists");
-              }}
+            <Link
+              to="/forgot-password"
+              state={identifier.trim() ? { identifier: identifier.trim() } : undefined}
               className="text-rust underline underline-offset-4 cursor-pointer"
             >
               Forgot password?
-            </button>
+            </Link>
           </div>
 
           <button

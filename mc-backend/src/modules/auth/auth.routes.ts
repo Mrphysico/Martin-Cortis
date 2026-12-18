@@ -4,12 +4,21 @@ import { env } from "../../lib/env";
 import { HttpError } from "../../lib/errors";
 import { parseSchema } from "../../lib/validate";
 import { authRateLimiter, otpRateLimiter } from "../../middleware/rateLimit";
-import { LoginSchema, OtpRequestSchema, OtpVerifySchema, SignupSchema } from "./auth.schemas";
+import {
+  ForgotPasswordSchema,
+  LoginSchema,
+  OtpRequestSchema,
+  OtpVerifySchema,
+  ResetPasswordSchema,
+  SignupSchema
+} from "./auth.schemas";
 import {
   loginUser,
   logoutSession,
   refreshSession,
   requestOtpChallenge,
+  requestPasswordReset,
+  resetPasswordWithCode,
   signupUser,
   verifyOtpChallenge
 } from "./auth.service";
@@ -161,6 +170,22 @@ authRouter.post("/otp/verify", otpRateLimiter, async (req, res) => {
     user: result.user,
     accessToken: result.accessToken
   });
+});
+
+authRouter.post("/forgot-password", otpRateLimiter, async (req, res) => {
+  const input = parseSchema(ForgotPasswordSchema, req.body);
+  const result = await requestPasswordReset(input.identifier);
+  res.json(result);
+});
+
+authRouter.post("/reset-password", otpRateLimiter, async (req, res) => {
+  const input = parseSchema(ResetPasswordSchema, req.body);
+  const result = await resetPasswordWithCode(
+    input.identifier,
+    input.code,
+    input.newPassword
+  );
+  res.json(result);
 });
 
 authRouter.get("/google/start", authRateLimiter, (_req, res) => {

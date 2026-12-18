@@ -11,8 +11,11 @@ import { RequireAdmin, RequireAuth } from "./components/RouteGuards";
 import { HomePage } from "./pages/HomePage";
 import { CategoryPage } from "./pages/CategoryPage";
 import { LoginPage } from "./pages/LoginPage";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { OAuthCallbackPage } from "./pages/OAuthCallbackPage";
 import { SignupPage } from "./pages/SignupPage";
+import { PolicyPage } from "./pages/PolicyPage";
 import { AccountPage } from "./pages/AccountPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { OrderSuccessPage } from "./pages/OrderSuccessPage";
@@ -50,9 +53,14 @@ export function App() {
                     <Route path="/women" element={<CategoryPage />} />
                     <Route path="/accessories" element={<CategoryPage />} />
                     <Route path="/login" element={<LoginPage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="/reset-password" element={<ResetPasswordPage />} />
                     <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
                     <Route path="/signup" element={<SignupPage />} />
                     <Route path="/track" element={<TrackOrderPage />} />
+                    <Route path="/privacy" element={<PolicyPage kind="privacy" />} />
+                    <Route path="/terms" element={<PolicyPage kind="terms" />} />
+                    <Route path="/shipping-returns" element={<PolicyPage kind="shipping-returns" />} />
 
                     <Route element={<RequireAuth />}>
                       <Route path="/checkout" element={<CheckoutPage />} />

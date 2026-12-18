@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeIndianMobile } from "../../lib/crypto";
+import { isValidEmail, normalizeIndianMobile } from "../../lib/crypto";
 
 export const AddressInputSchema = z.object({
   fullName: z.string().trim().min(1, "Full name is required.").max(120),
@@ -22,6 +22,11 @@ export const AddressPatchSchema = AddressInputSchema.partial();
 
 export const UpdateMeSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(120).optional(),
+  email: z
+    .string()
+    .trim()
+    .refine(isValidEmail, "Enter a valid email address.")
+    .optional(),
   mobile: z
     .string()
     .trim()

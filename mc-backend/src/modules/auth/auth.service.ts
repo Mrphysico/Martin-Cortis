@@ -17,7 +17,7 @@ import {
   signRefreshToken,
   verifyRefreshToken
 } from "../../lib/jwt";
-import { deliverOtp } from "../../lib/otp";
+import { deliverOtp, deliverPasswordReset } from "../../lib/otp";
 import { prisma } from "../../lib/prisma";
 
 export interface AuthSessionDto {
@@ -249,9 +249,13 @@ export async function requestOtpChallenge(identifierInput: string) {
   const channel: "email" | "sms" = parsed.type === "email" ? "email" : "sms";
 
   await prisma.$transaction(async (tx) => {
-    // Invalidate previous active OTPs for this identifier
+    // Invalidate previous active login OTPs for this identifier
     await tx.otpChallenge.updateMany({
-      where: { identifier: parsed.value, consumedAt: null },
+      where: {
+        identifier: parsed.value,
+        channel: { in: ["email", "sms"] },
+        consumedAt: null
+      },
       data: { consumedAt: new Date() }
     });
     await tx.otpChallenge.create({
@@ -288,6 +292,7 @@ export async function verifyOtpChallenge(identifierInput: string, codeInput: str
   const challenge = await prisma.otpChallenge.findFirst({
     where: {
       identifier: parsed.value,
+      channel: { in: ["email", "sms"] },
       consumedAt: null
     },
     orderBy: { createdAt: "desc" }
@@ -348,4 +353,143 @@ export async function verifyOtpChallenge(identifierInput: string, codeInput: str
 
     return issueSessionTokens(user, tx);
   });
+}
+
+export async function requestPasswordReset(identifierInput: string) {
+  const parsed = normalizeIdentifier(identifierInput);
+  if (!parsed) {
+    throw new HttpError(400, "Enter a valid email or 10-digit +91 mobile number.");
+  }
+
+  const channel = parsed.type === "email" ? ("reset-email" as const) : ("reset-sms" as const);
+  const deliveryChannel = parsed.type === "email" ? ("email" as const) : ("sms" as const);
+
+  const user = await prisma.user.findUnique({
+    where: parsed.type === "email" ? { email: parsed.value } : { mobile: parsed.value },
+    select: { id: true, blocked: true }
+  });
+
+  if (user && !user.blocked) {
+    const code = generateNumericOtp();
+    const codeHash = hashOtp(`reset:${parsed.value}`, code);
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.otpChallenge.updateMany({
+        where: {
+          identifier: parsed.value,
+          channel: { in: ["reset-email", "reset-sms"] },
+          consumedAt: null
+        },
+        data: { consumedAt: new Date() }
+      });
+      await tx.otpChallenge.create({
+        data: {
+          identifier: parsed.value,
+          channel,
+          codeHash,
+          expiresAt,
+          attempts: 0,
+          maxAttempts: 5
+        }
+      });
+    });
+
+    const resetUrl = `${env.FRONTEND_URL.replace(/\/+$/, "")}/reset-password?identifier=${encodeURIComponent(
+      parsed.value
+    )}&code=${encodeURIComponent(code)}`;
+
+    await deliverPasswordReset({
+      identifier: parsed.value,
+      channel: deliveryChannel,
+      code,
+      resetUrl
+    });
+  }
+
+  return {
+    ok: true,
+    channel: deliveryChannel,
+    expiresInSeconds: 900,
+    message:
+      "If an account exists for that email or mobile number, a 6-digit password reset code has been sent."
+  };
+}
+
+export async function resetPasswordWithCode(
+  identifierInput: string,
+  codeInput: string,
+  newPassword: string
+) {
+  const parsed = normalizeIdentifier(identifierInput);
+  if (!parsed) {
+    throw new HttpError(400, "Enter a valid email or 10-digit +91 mobile number.");
+  }
+
+  const challenge = await prisma.otpChallenge.findFirst({
+    where: {
+      identifier: parsed.value,
+      channel: { in: ["reset-email", "reset-sms"] },
+      consumedAt: null
+    },
+    orderBy: { createdAt: "desc" }
+  });
+
+  if (!challenge || challenge.expiresAt.getTime() <= Date.now()) {
+    throw new HttpError(400, "Reset code expired or not found. Request a new code.");
+  }
+
+  if (challenge.attempts >= challenge.maxAttempts) {
+    throw new HttpError(429, "Too many incorrect attempts. Please request a new reset code.");
+  }
+
+  const isMatch = verifyOtpHash(
+    `reset:${parsed.value}`,
+    codeInput.trim(),
+    challenge.codeHash
+  );
+  if (!isMatch) {
+    const updated = await prisma.otpChallenge.update({
+      where: { id: challenge.id },
+      data: { attempts: { increment: 1 } },
+      select: { attempts: true, maxAttempts: true }
+    });
+    if (updated.attempts >= updated.maxAttempts) {
+      throw new HttpError(429, "Too many incorrect attempts. Please request a new reset code.");
+    }
+    throw new HttpError(401, "Incorrect reset code.");
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+
+  await prisma.$transaction(async (tx) => {
+    const consumed = await tx.otpChallenge.updateMany({
+      where: { id: challenge.id, consumedAt: null },
+      data: { consumedAt: new Date() }
+    });
+    if (consumed.count === 0) {
+      throw new HttpError(400, "Reset code has already been used.");
+    }
+
+    const user = await tx.user.findUnique({
+      where: parsed.type === "email" ? { email: parsed.value } : { mobile: parsed.value }
+    });
+    if (!user) {
+      throw new HttpError(404, "Account not found.");
+    }
+    if (user.blocked) {
+      throw new HttpError(403, "Your account has been suspended. Contact support.");
+    }
+
+    await tx.user.update({
+      where: { id: user.id },
+      data: { passwordHash }
+    });
+    await tx.refreshToken.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() }
+    });
+  });
+
+  return { ok: true };
 }

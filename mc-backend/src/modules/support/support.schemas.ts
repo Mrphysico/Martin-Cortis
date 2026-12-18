@@ -10,5 +10,9 @@ export const SendSupportMessageSchema = z.object({
   message: z.string().trim().min(1).max(2000)
 });
 
+export const UpdateSupportStatusSchema = z.object({
+  status: z.enum(["open", "resolved"])
+});
+
 export type CreateSupportConversationInput = z.infer<typeof CreateSupportConversationSchema>;
 export type SendSupportMessageInput = z.infer<typeof SendSupportMessageSchema>;
