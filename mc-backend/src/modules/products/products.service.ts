@@ -2,6 +2,12 @@ import type { Product, ProductStock } from "@prisma/client";
 import { PRODUCT_SIZES, type ProductSize } from "../../lib/constants";
 import { HttpError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
+import {
+  getActiveSaleEvents,
+  getBestActiveSaleEvent,
+  getDiscountedPrice,
+  type SaleEventDto
+} from "../events/events.service";
 
 export interface ProductDto {
   id: string;
@@ -11,6 +17,11 @@ export interface ProductDto {
   color: string;
   price: number;
   compareAtPrice?: number;
+  saleEvent?: {
+    title: string;
+    discountPercent: number;
+    endsAt: string;
+  };
   shippingCost?: number;
   specs: string;
   description: string;
@@ -33,12 +44,17 @@ export function slugifyTitle(title: string): string {
 }
 
 export function serializeProduct(
-  product: Product & { stockEntries: ProductStock[] }
+  product: Product & { stockEntries: ProductStock[] },
+  activeSaleEvent?: SaleEventDto
 ): ProductDto {
   const stockMap = new Map(product.stockEntries.map((entry) => [entry.size, entry.qty]));
   const stock = Object.fromEntries(
     PRODUCT_SIZES.map((size) => [size, stockMap.get(size) ?? 0])
   ) as Record<ProductSize, number>;
+
+  const eventPrice = activeSaleEvent
+    ? getDiscountedPrice(product.price, activeSaleEvent.discountPercent)
+    : product.price;
 
   return {
     id: product.id,
@@ -46,8 +62,17 @@ export function serializeProduct(
     title: product.title,
     category: product.category,
     color: product.color,
-    price: product.price,
-    ...(product.compareAtPrice && product.compareAtPrice > 0
+    price: eventPrice,
+    ...(activeSaleEvent
+      ? {
+          compareAtPrice: product.price,
+          saleEvent: {
+            title: activeSaleEvent.title,
+            discountPercent: activeSaleEvent.discountPercent,
+            endsAt: activeSaleEvent.endAt
+          }
+        }
+      : product.compareAtPrice && product.compareAtPrice > 0
       ? { compareAtPrice: product.compareAtPrice }
       : {}),
     ...(product.shippingCost !== null && product.shippingCost !== undefined
@@ -73,6 +98,7 @@ export async function listPublishedProducts(filters?: {
   featured?: boolean;
   q?: string;
 }): Promise<ProductDto[]> {
+  const activeSaleEvents = await getActiveSaleEvents();
   const rows = await prisma.product.findMany({
     where: {
       published: true,
@@ -94,7 +120,12 @@ export async function listPublishedProducts(filters?: {
     orderBy: [{ featured: "desc" }, { createdAt: "desc" }]
   });
 
-  return rows.map(serializeProduct);
+  return rows.map((row) =>
+    serializeProduct(
+      row,
+      getBestActiveSaleEvent(activeSaleEvents, row.id)
+    )
+  );
 }
 
 export async function getPublishedProductByIdOrSlug(idOrSlug: string): Promise<ProductDto> {
@@ -108,5 +139,9 @@ export async function getPublishedProductByIdOrSlug(idOrSlug: string): Promise<P
   if (!row) {
     throw new HttpError(404, "Product not found.");
   }
-  return serializeProduct(row);
+  const activeSaleEvents = await getActiveSaleEvents();
+  return serializeProduct(
+    row,
+    getBestActiveSaleEvent(activeSaleEvents, row.id)
+  );
 }

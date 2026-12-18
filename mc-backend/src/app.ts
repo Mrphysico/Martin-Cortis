@@ -10,6 +10,7 @@ import { errorHandler, notFoundHandler } from "./middleware/error";
 import { adminRouter } from "./modules/admin/admin.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { couponsRouter } from "./modules/coupons/coupons.routes";
+import { eventsRouter } from "./modules/events/events.routes";
 import { meOrdersRouter, ordersRouter, trackRouter } from "./modules/orders/orders.routes";
 import { paymentsRouter, webhooksRouter } from "./modules/payments/payments.routes";
 import { productsRouter } from "./modules/products/products.routes";
@@ -75,6 +76,7 @@ export function createApp() {
   app.use("/api/payments", paymentsRouter);
   app.use("/api/webhooks", webhooksRouter);
   app.use("/api/admin/uploads", uploadsRouter);
+  app.use("/api/admin/events", eventsRouter);
   app.use("/api/admin/support", adminSupportRouter);
   app.use("/api/admin", adminRouter);
 

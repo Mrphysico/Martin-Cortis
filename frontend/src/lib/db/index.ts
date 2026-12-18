@@ -12,6 +12,7 @@ export * from "./settings";
 export * from "./activity";
 export * from "./stats";
 export * from "./reviews";
+export * from "./events";
 export * from "./support";
 
 export async function exportAllData(): Promise<StoreDatabaseSnapshot> {

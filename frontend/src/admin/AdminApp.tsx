@@ -21,11 +21,13 @@ import {
   bulkDeleteProducts,
   bulkUpdateProducts,
   bulkUpdateOrderStatus,
+  createSaleEvent,
   createProduct,
   deleteCoupon,
   deleteOrderAdmin,
   deleteProduct,
   deleteReviewAdmin,
+  deleteSaleEvent,
   duplicateProduct,
   exportAllData,
   getAllowedNextStatuses,
@@ -34,6 +36,7 @@ import {
   listActivity,
   listAllReviewsAdmin,
   listCoupons,
+  listSaleEventsAdmin,
   listOrders,
   listProducts,
   listSupportConversations,
@@ -53,7 +56,7 @@ import {
   upsertCoupon
 } from "../lib/db";
 import { formatDateTimeIN, formatINR, getCategoryLabel, ORDER_STATUS_LABELS } from "../lib/format";
-import type { ActivityLog, AdminActor, Coupon, Order, OrderStatus, Product, ProductCategory, ProductSize, Review, Settings, User } from "../types";
+import type { ActivityLog, AdminActor, Coupon, Order, OrderStatus, Product, ProductCategory, ProductSize, Review, SaleEvent, Settings, User } from "../types";
 
 interface AdminData {
   products: Product[];
@@ -109,6 +112,10 @@ const input = "w-full rounded border border-ruleLine bg-newsprintWarm/60 px-3 py
 const card = "rounded border border-ruleLine bg-newsprint";
 const actorFrom = (user: { id: string; name: string }): AdminActor => ({ id: user.id, name: user.name });
 const totalRevenue = (orders: Order[]) => orders.filter((o) => !["cancelled", "returned"].includes(o.status)).reduce((sum, o) => sum + o.total, 0);
+const toDateTimeLocal = (date: Date) =>
+  new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
 
 function AdminLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -137,7 +144,7 @@ function AdminLayout({ children }: { children: ReactNode }) {
 
   const nav = [
     ["Dashboard", "/admin"], ["Products", "/admin/products"], ["Orders", "/admin/orders"],
-    ["Customers", "/admin/customers"], ["Reviews", "/admin/reviews"], ["Coupons", "/admin/coupons"], ["Inventory", "/admin/inventory"],
+    ["Customers", "/admin/customers"], ["Reviews", "/admin/reviews"], ["Events", "/admin/events"], ["Coupons", "/admin/coupons"], ["Inventory", "/admin/inventory"],
     ["Traffic Analysis", "/admin/traffic"], ["Customer Support", "/admin/support"],
     ["Activity Log", "/admin/activity"], ["Settings", "/admin/settings"]
   ];
@@ -595,6 +602,216 @@ function Coupons() {
   return <><PageTitle title="Coupons" subtitle="Discount codes and usage." /><form onSubmit={(e) => void save(e)} className={`${card} mb-5 grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6`}><label className="text-xs">Code<input required className={`${input} mt-1`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label><label className="text-xs">Type<select className={`${input} mt-1`} value={type} onChange={(e) => setType(e.target.value as Coupon["type"])}><option value="percent">Percent</option><option value="flat">Flat</option></select></label><label className="text-xs">Value<input required min="1" type="number" className={`${input} mt-1`} value={value} onChange={(e) => setValue(e.target.value)} /></label><label className="text-xs">Min subtotal<input min="0" type="number" className={`${input} mt-1`} value={min} onChange={(e) => setMin(e.target.value)} /></label><label className="text-xs">Expires<input type="date" className={`${input} mt-1`} value={expires} onChange={(e) => setExpires(e.target.value)} /></label><div className="flex items-end gap-2"><button className={primary} type="submit">{editing ? "Update" : "Create"}</button>{editing && <button className={secondary} type="button" onClick={clear}>Cancel</button>}</div>{error && <p className="text-xs text-rose-700 sm:col-span-3 lg:col-span-6">{error}</p>}</form><DataTable rows={coupons} columns={columns} getRowId={(c) => c.code} /></>;
 }
 
+function EventsAdmin() {
+  const { products } = useAdminData();
+  const { showToast } = useToast();
+  const [events, setEvents] = useState<SaleEvent[]>([]);
+  const [title, setTitle] = useState("");
+  const [discountPercent, setDiscountPercent] = useState("10");
+  const [startAt, setStartAt] = useState(toDateTimeLocal(new Date()));
+  const [endAt, setEndAt] = useState(
+    toDateTimeLocal(new Date(Date.now() + 24 * 60 * 60 * 1000))
+  );
+  const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<SaleEvent | null>(null);
+
+  useEffect(() => {
+    listSaleEventsAdmin()
+      .then(setEvents)
+      .catch((err) =>
+        showToast(
+          err instanceof Error ? err.message : "Could not load events.",
+          "error"
+        )
+      );
+  }, [showToast]);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const start = new Date(startAt);
+    const end = new Date(endAt);
+    if (
+      !title.trim() ||
+      selectedProducts.length === 0 ||
+      !Number.isFinite(start.getTime()) ||
+      !Number.isFinite(end.getTime()) ||
+      end <= start
+    ) {
+      setError("Add a title, products, and a valid start/end time.");
+      return;
+    }
+    try {
+      const created = await createSaleEvent({
+        title: title.trim(),
+        discountPercent: Number(discountPercent),
+        productIds: selectedProducts,
+        startAt: start.toISOString(),
+        endAt: end.toISOString()
+      });
+      setEvents((prev) => [created, ...prev]);
+      setTitle("");
+      setSelectedProducts([]);
+      showToast("Sale event created.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create event.");
+    }
+  };
+
+  const eventStatus = (event: SaleEvent) => {
+    const now = Date.now();
+    if (now < new Date(event.startAt).getTime()) return "Upcoming";
+    if (now >= new Date(event.endAt).getTime()) return "Expired";
+    return "Active";
+  };
+
+  return (
+    <>
+      <PageTitle
+        title="Sale Events"
+        subtitle="Create temporary discounts for selected products."
+      />
+      <form
+        onSubmit={(e) => void save(e)}
+        className={`${card} mb-5 grid gap-4 p-4 sm:grid-cols-2`}
+      >
+        <FormField label="Event name" htmlFor="event-title">
+          <input
+            id="event-title"
+            required
+            className={input}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Big Sale"
+          />
+        </FormField>
+        <FormField label="Discount (%)" htmlFor="event-discount">
+          <input
+            id="event-discount"
+            required
+            min="1"
+            max="90"
+            type="number"
+            className={input}
+            value={discountPercent}
+            onChange={(e) => setDiscountPercent(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Starts at" htmlFor="event-start">
+          <input
+            id="event-start"
+            required
+            type="datetime-local"
+            className={input}
+            value={startAt}
+            onChange={(e) => setStartAt(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Ends at" htmlFor="event-end">
+          <input
+            id="event-end"
+            required
+            type="datetime-local"
+            className={input}
+            value={endAt}
+            onChange={(e) => setEndAt(e.target.value)}
+          />
+        </FormField>
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-2 text-xs font-medium">Selected products</legend>
+          <div className="grid max-h-64 gap-2 overflow-y-auto rounded border border-ruleLine p-3 sm:grid-cols-2 lg:grid-cols-3">
+            {products.filter((product) => product.published).map((product) => (
+              <label
+                key={product.id}
+                className="flex items-center gap-2 text-xs"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedProducts.includes(product.id)}
+                  onChange={(e) =>
+                    setSelectedProducts((prev) =>
+                      e.target.checked
+                        ? [...prev, product.id]
+                        : prev.filter((id) => id !== product.id)
+                    )
+                  }
+                />
+                <span>{product.title}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {error && <p className="text-xs text-rose-700 sm:col-span-2">{error}</p>}
+        <div className="sm:col-span-2">
+          <button type="submit" className={primary}>Create event</button>
+        </div>
+      </form>
+
+      <div className="space-y-3">
+        {events.map((event) => (
+          <section key={event.id} className={`${card} p-4`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-serif text-xl">{event.title}</p>
+                <p className="mt-1 text-xs text-inkMuted">
+                  {event.discountPercent}% off · {eventStatus(event)}
+                </p>
+                <p className="mt-1 text-xs text-inkMuted">
+                  {formatDateTimeIN(event.startAt)} – {formatDateTimeIN(event.endAt)}
+                </p>
+                <p className="mt-2 text-xs">
+                  {event.productIds
+                    .map((id) => products.find((product) => product.id === id)?.title)
+                    .filter(Boolean)
+                    .join(", ") || "Selected products"}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="text-xs text-rose-700 underline"
+                onClick={() => setConfirmDelete(event)}
+              >
+                Delete
+              </button>
+            </div>
+          </section>
+        ))}
+        {events.length === 0 && (
+          <p className={`${card} p-6 text-center text-xs text-inkMuted`}>
+            No sale events yet.
+          </p>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        title="Delete sale event?"
+        description="This event and its discounts will be removed."
+        confirmLabel="Delete event"
+        danger
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={async () => {
+          if (!confirmDelete) return;
+          try {
+            await deleteSaleEvent(confirmDelete.id);
+            setEvents((prev) =>
+              prev.filter((event) => event.id !== confirmDelete.id)
+            );
+            showToast("Sale event deleted.");
+          } catch (err) {
+            showToast(
+              err instanceof Error ? err.message : "Could not delete event.",
+              "error"
+            );
+          }
+          setConfirmDelete(null);
+        }}
+      />
+    </>
+  );
+}
+
 function Inventory() {
   const { products, refresh } = useAdminData(); const { user } = useAuth(); const { showToast } = useToast();
   const [drafts, setDrafts] = useState<Record<string, Record<ProductSize, number>>>({}); const [lowOnly, setLowOnly] = useState(false);
@@ -673,6 +890,7 @@ export default function AdminApp() {
     <Route path="orders" element={<OrdersList />} /><Route path="orders/:orderId" element={<OrderDetail />} />
     <Route path="customers" element={<Customers />} /><Route path="customers/:userId" element={<CustomerDetail />} />
     <Route path="reviews" element={<ReviewsAdmin />} />
+    <Route path="events" element={<EventsAdmin />} />
     <Route path="traffic" element={<TrafficAnalysisPage />} />
     <Route path="support" element={<SupportPage />} />
     <Route path="coupons" element={<Coupons />} /><Route path="inventory" element={<Inventory />} /><Route path="activity" element={<Activity />} /><Route path="settings" element={<SettingsPage />} />

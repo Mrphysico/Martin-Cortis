@@ -206,7 +206,13 @@ export function ProductModal() {
                   {activeModalItem ? activeModalItem.title : "Garment Name"}
                 </h3>
                 <p id="modal-price" className="text-lg font-semibold text-ink mt-1">
-                  {activeModalItem ? formatINR(activeModalItem.price) : "₹2,899"}
+                  <span>{activeModalItem ? formatINR(activeModalItem.price) : "₹2,899"}</span>
+                  {activeModalItem?.compareAtPrice &&
+                    activeModalItem.compareAtPrice > activeModalItem.price && (
+                      <span className="ml-2 text-sm font-normal text-inkMuted line-through">
+                        {formatINR(activeModalItem.compareAtPrice)}
+                      </span>
+                    )}
                   {activeModalItem?.shippingCost !== undefined && (
                     <span className="ml-2 text-xs font-normal text-inkMuted">
                       {activeModalItem.shippingCost === 0

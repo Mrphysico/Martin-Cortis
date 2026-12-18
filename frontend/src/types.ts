@@ -46,6 +46,11 @@ export interface Product {
   color: string;
   price: number;
   compareAtPrice?: number;
+  saleEvent?: {
+    title: string;
+    discountPercent: number;
+    endsAt: string;
+  };
   shippingCost?: number;
   specs: string;
   description: string;
@@ -55,6 +60,17 @@ export interface Product {
   stock: Record<ProductSize, number>;
   featured: boolean;
   published: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SaleEvent {
+  id: string;
+  title: string;
+  discountPercent: number;
+  productIds: string[];
+  startAt: string;
+  endAt: string;
   createdAt: string;
   updatedAt: string;
 }

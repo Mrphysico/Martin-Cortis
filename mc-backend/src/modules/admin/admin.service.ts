@@ -34,7 +34,7 @@ export async function adminListProducts(): Promise<ProductDto[]> {
     include: { stockEntries: true },
     orderBy: { createdAt: "desc" }
   });
-  return rows.map(serializeProduct);
+  return rows.map((product) => serializeProduct(product));
 }
 
 export async function adminCreateProduct(
@@ -321,7 +321,7 @@ export async function adminBulkPublishProducts(
       include: { stockEntries: true },
       orderBy: { createdAt: "desc" }
     });
-    return rows.map(serializeProduct);
+    return rows.map((product) => serializeProduct(product));
   });
 }
 
@@ -375,7 +375,7 @@ export async function adminUpdateInventoryBulk(
       include: { stockEntries: true },
       orderBy: { createdAt: "desc" }
     });
-    return rows.map(serializeProduct);
+    return rows.map((product) => serializeProduct(product));
   });
 }
 

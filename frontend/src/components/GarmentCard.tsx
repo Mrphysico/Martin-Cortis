@@ -75,8 +75,13 @@ export function GarmentCard({ item, previewOnly = false }: GarmentCardProps) {
             >
               {item.title}
             </h3>
-            <span className="text-sm font-semibold text-ink shrink-0">
-              {formatINR(item.price)}
+            <span className="flex items-baseline gap-2 text-sm font-semibold text-ink shrink-0">
+              <span>{formatINR(item.price)}</span>
+              {item.compareAtPrice && item.compareAtPrice > item.price && (
+                <span className="text-[11px] font-normal text-inkMuted line-through">
+                  {formatINR(item.compareAtPrice)}
+                </span>
+              )}
             </span>
           </div>
           <p className="text-[11px] text-inkMuted">

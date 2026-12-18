@@ -6,6 +6,11 @@ import { logger } from "../../lib/logger";
 import { notifyOrderPlaced, notifyOrderStatusChanged } from "../../lib/notifications";
 import { prisma } from "../../lib/prisma";
 import { validateCouponWithDb } from "../coupons/coupons.service";
+import {
+  getActiveSaleEvents,
+  getBestActiveSaleEvent,
+  getDiscountedPrice
+} from "../events/events.service";
 import { refundRazorpayPaymentIfLive } from "../payments/razorpay.client";
 import type { AddressDto } from "../users/users.service";
 
@@ -277,6 +282,7 @@ export async function createOrderForUser(
       where: { id: { in: productIds } }
     });
     const productMap = new Map(products.map((p) => [p.id, p]));
+    const activeSaleEvents = await getActiveSaleEvents(tx);
 
     const orderItemsData: Array<{
       productId: string;
@@ -311,7 +317,10 @@ export async function createOrderForUser(
         image: product.image,
         size: item.size,
         qty: item.qty,
-        price: product.price
+        price: getDiscountedPrice(
+          product.price,
+          getBestActiveSaleEvent(activeSaleEvents, product.id)?.discountPercent ?? 0
+        )
       });
     }
 
