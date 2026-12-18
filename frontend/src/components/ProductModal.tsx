@@ -29,6 +29,7 @@ export function ProductModal() {
   const { settings } = useSettings();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [reviewSummary, setReviewSummary] = useState({ totalReviews: 0, averageRating: 0 });
+  const [reviewRatingFilter, setReviewRatingFilter] = useState<number | "all">("all");
   const [reviewFormOpen, setReviewFormOpen] = useState(false);
   const [revName, setRevName] = useState(user?.name || "");
   const [revRating, setRevRating] = useState(5);
@@ -60,14 +61,19 @@ export function ProductModal() {
   const images = activeModalItem
     ? [activeModalItem.image, ...(activeModalItem.gallery || [])].filter(Boolean)
     : [];
+  const filteredReviews =
+    reviewRatingFilter === "all"
+      ? reviews
+      : reviews.filter((review) => review.rating === reviewRatingFilter);
   useEffect(() => {
     setSelectedImage(activeModalItem?.image || "");
     setReviewFormOpen(false);
+    setReviewRatingFilter("all");
     setRevError(null);
     if (!activeModalItem?.id || !isProductModalOpen) return;
 
     let active = true;
-    listReviews({ productId: activeModalItem.id, limit: 10 })
+    listReviews({ productId: activeModalItem.id, limit: "all" })
       .then((res) => {
         if (!active) return;
         setReviews(res.reviews);
@@ -366,9 +372,28 @@ export function ProductModal() {
             </form>
           )}
 
-          {reviews.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] text-inkMuted">Filter by rating:</span>
+            {(["all", 5, 4, 3, 2, 1] as const).map((rating) => (
+              <button
+                key={rating}
+                type="button"
+                aria-pressed={reviewRatingFilter === rating}
+                onClick={() => setReviewRatingFilter(rating)}
+                className={`px-2.5 py-1 rounded border text-[11px] transition-colors cursor-pointer ${
+                  reviewRatingFilter === rating
+                    ? "border-ink bg-ink text-newsprint"
+                    : "border-ruleLine text-ink hover:border-ink"
+                }`}
+              >
+                {rating === "all" ? "All" : `${rating} star${rating === 1 ? "" : "s"}`}
+              </button>
+            ))}
+          </div>
+
+          {filteredReviews.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {reviews.slice(0, 4).map((rev) => (
+              {filteredReviews.map((rev) => (
                 <div
                   key={rev.id}
                   className="bg-newsprint border border-ruleLine rounded p-3 text-xs space-y-1"
@@ -388,6 +413,12 @@ export function ProductModal() {
                 </div>
               ))}
             </div>
+          ) : (
+            <p className="py-4 text-center text-xs text-inkMuted">
+              {reviews.length === 0
+                ? "No reviews for this product yet."
+                : `No ${reviewRatingFilter}-star reviews found.`}
+            </p>
           )}
         </div>
       </div>

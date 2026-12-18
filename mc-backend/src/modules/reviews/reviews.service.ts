@@ -54,14 +54,17 @@ export function serializeReview(
 
 export async function listPublishedReviews(options?: {
   productId?: string;
-  limit?: number;
+  limit?: number | "all";
   sortBy?: "newest" | "rating";
 }): Promise<ReviewsListDto> {
   const where = {
     published: true,
     ...(options?.productId ? { productId: options.productId } : {})
   };
-  const limit = Math.min(Math.max(1, options?.limit ?? 30), 100);
+  const limit =
+    options?.limit === "all"
+      ? "all"
+      : Math.min(Math.max(1, options?.limit ?? 30), 100);
   const orderBy =
     options?.sortBy === "rating"
       ? [{ rating: "desc" as const }, { createdAt: "desc" as const }]
@@ -71,7 +74,7 @@ export async function listPublishedReviews(options?: {
     where,
     include: { product: { select: { title: true } } },
     orderBy,
-    take: limit
+    take: limit === "all" ? undefined : limit
   });
   const agg = await prisma.review.aggregate({
     where,

@@ -17,7 +17,12 @@ reviewsRouter.get("/", async (req, res) => {
       ? req.query.productId.trim()
       : undefined;
   const rawLimit = Number(req.query.limit);
-  const limit = Number.isFinite(rawLimit) ? rawLimit : 30;
+  const limit =
+    req.query.limit === "all"
+      ? "all"
+      : Number.isFinite(rawLimit)
+        ? rawLimit
+        : 30;
   const sortBy = req.query.sort === "rating" ? "rating" : "newest";
   res.json(await listPublishedReviews({ productId, limit, sortBy }));
 });

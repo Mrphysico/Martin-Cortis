@@ -7,7 +7,7 @@ import { apiFetch } from "../api";
 
 export async function listReviews(options?: {
   productId?: string;
-  limit?: number;
+  limit?: number | "all";
   sort?: "newest" | "rating";
 }): Promise<ReviewsResponse> {
   const params = new URLSearchParams();
