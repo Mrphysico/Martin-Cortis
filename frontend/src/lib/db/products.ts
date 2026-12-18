@@ -115,7 +115,7 @@ export interface ProductInput {
   published: boolean;
 }
 
-async function resolveUploadedImage(src: string): Promise<string> {
+export async function uploadAdminImage(src: string): Promise<string> {
   if (!src.startsWith("data:image/")) return src;
   const uploaded = await apiFetch<{ url: string }>("/api/admin/uploads", {
     method: "POST",
@@ -130,10 +130,10 @@ async function resolveProductImages(
   gallery: string[] | undefined
 ): Promise<{ image?: string; gallery?: string[] }> {
   const resolvedImage =
-    image !== undefined ? await resolveUploadedImage(image) : undefined;
+    image !== undefined ? await uploadAdminImage(image) : undefined;
   const resolvedGallery =
     gallery !== undefined
-      ? await Promise.all(gallery.map((g) => resolveUploadedImage(g)))
+      ? await Promise.all(gallery.map((g) => uploadAdminImage(g)))
       : undefined;
   return { image: resolvedImage, gallery: resolvedGallery };
 }

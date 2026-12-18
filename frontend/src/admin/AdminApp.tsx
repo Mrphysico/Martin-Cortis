@@ -53,8 +53,10 @@ import {
   updateProduct,
   updateSettings,
   updateStockBulk,
+  uploadAdminImage,
   upsertCoupon
 } from "../lib/db";
+import { resolveApiAssetUrl } from "../lib/api";
 import { formatDateTimeIN, formatINR, getCategoryLabel, ORDER_STATUS_LABELS } from "../lib/format";
 import type { ActivityLog, AdminActor, Coupon, Order, OrderStatus, Product, ProductCategory, ProductSize, Review, SaleEvent, Settings, User } from "../types";
 
@@ -607,6 +609,7 @@ function EventsAdmin() {
   const { showToast } = useToast();
   const [events, setEvents] = useState<SaleEvent[]>([]);
   const [title, setTitle] = useState("");
+  const [posterUrl, setPosterUrl] = useState("");
   const [discountPercent, setDiscountPercent] = useState("10");
   const [startAt, setStartAt] = useState(toDateTimeLocal(new Date()));
   const [endAt, setEndAt] = useState(
@@ -635,6 +638,7 @@ function EventsAdmin() {
     if (
       !title.trim() ||
       selectedProducts.length === 0 ||
+      !posterUrl ||
       !Number.isFinite(start.getTime()) ||
       !Number.isFinite(end.getTime()) ||
       end <= start
@@ -643,8 +647,10 @@ function EventsAdmin() {
       return;
     }
     try {
+      const uploadedPosterUrl = await uploadAdminImage(posterUrl);
       const created = await createSaleEvent({
         title: title.trim(),
+        posterUrl: uploadedPosterUrl,
         discountPercent: Number(discountPercent),
         productIds: selectedProducts,
         startAt: start.toISOString(),
@@ -652,6 +658,7 @@ function EventsAdmin() {
       });
       setEvents((prev) => [created, ...prev]);
       setTitle("");
+      setPosterUrl("");
       setSelectedProducts([]);
       showToast("Sale event created.");
     } catch (err) {
@@ -697,6 +704,48 @@ function EventsAdmin() {
             value={discountPercent}
             onChange={(e) => setDiscountPercent(e.target.value)}
           />
+        </FormField>
+        <FormField
+          label="Event poster"
+          htmlFor="event-poster"
+          hint="JPG, PNG, or WEBP · maximum 5 MB."
+        >
+          <input
+            id="event-poster"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className={`${input} file:mr-2 file:border-0 file:bg-transparent`}
+            onChange={async (e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (!file) return;
+              if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                setError("Choose a JPG, PNG, or WEBP poster.");
+                return;
+              }
+              if (file.size > 5 * 1024 * 1024) {
+                setError("Poster must be 5 MB or smaller.");
+                return;
+              }
+              try {
+                setPosterUrl(await compressProductImage(file));
+                setError("");
+              } catch (err) {
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : "Could not process the poster."
+                );
+              }
+            }}
+          />
+          {posterUrl && (
+            <img
+              src={posterUrl}
+              alt="Event poster preview"
+              className="mt-3 max-h-52 w-full rounded border border-ruleLine object-contain"
+            />
+          )}
         </FormField>
         <FormField label="Starts at" htmlFor="event-start">
           <input
@@ -754,6 +803,11 @@ function EventsAdmin() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-serif text-xl">{event.title}</p>
+                <img
+                  src={resolveApiAssetUrl(event.posterUrl)}
+                  alt={`${event.title} poster`}
+                  className="mt-3 max-h-40 w-full rounded border border-ruleLine object-cover"
+                />
                 <p className="mt-1 text-xs text-inkMuted">
                   {event.discountPercent}% off · {eventStatus(event)}
                 </p>

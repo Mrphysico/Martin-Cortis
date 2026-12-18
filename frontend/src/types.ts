@@ -67,6 +67,7 @@ export interface Product {
 export interface SaleEvent {
   id: string;
   title: string;
+  posterUrl: string;
   discountPercent: number;
   productIds: string[];
   startAt: string;

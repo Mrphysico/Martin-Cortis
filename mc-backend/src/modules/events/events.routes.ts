@@ -6,10 +6,12 @@ import { CreateSaleEventSchema } from "./events.schemas";
 import {
   adminCreateSaleEvent,
   adminDeleteSaleEvent,
-  adminListSaleEvents
+  adminListSaleEvents,
+  getActiveSaleEvents
 } from "./events.service";
 
 export const eventsRouter = Router();
+export const publicEventsRouter = Router();
 
 eventsRouter.use(requireAuth, requireAdmin);
 
@@ -25,4 +27,8 @@ eventsRouter.post("/", async (req, res) => {
 eventsRouter.delete("/:id", async (req, res) => {
   await adminDeleteSaleEvent(String(req.params.id));
   res.json({ ok: true });
+});
+
+publicEventsRouter.get("/active", async (_req, res) => {
+  res.json(await getActiveSaleEvents());
 });

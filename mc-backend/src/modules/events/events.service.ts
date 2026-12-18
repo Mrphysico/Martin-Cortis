@@ -6,6 +6,7 @@ import type { CreateSaleEventInput } from "./events.schemas";
 export interface SaleEventDto {
   id: string;
   title: string;
+  posterUrl: string;
   discountPercent: number;
   productIds: string[];
   startAt: string;
@@ -18,6 +19,7 @@ export function serializeSaleEvent(row: SaleEvent): SaleEventDto {
   return {
     id: row.id,
     title: row.title,
+    posterUrl: row.posterUrl,
     discountPercent: row.discountPercent,
     productIds: row.productIds,
     startAt: row.startAt.toISOString(),
@@ -87,6 +89,7 @@ export async function adminCreateSaleEvent(
   const created = await prisma.saleEvent.create({
     data: {
       title: input.title,
+      posterUrl: input.posterUrl,
       discountPercent: input.discountPercent,
       productIds,
       startAt: input.startAt,
