@@ -26,6 +26,7 @@ interface AuthContextValue {
   requestOtp: (identifier: string) => Promise<void>;
   loginWithOtp: (identifier: string, code: string) => Promise<AuthSession>;
   signup: (payload: SignupPayload) => Promise<AuthSession>;
+  completeOAuthLogin: () => Promise<AuthSession | null>;
   logout: () => void;
   refreshSession: () => void;
 }
@@ -100,6 +101,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return session;
   }, []);
 
+  const completeOAuthLogin = useCallback(async () => {
+    const session = await restoreSession();
+    setUser(session);
+    return session;
+  }, []);
+
   const logout = useCallback(() => {
     logoutRequest();
     setUser(null);
@@ -107,7 +114,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, login, requestOtp, loginWithOtp, signup, logout, refreshSession }}
+      value={{
+        user,
+        login,
+        requestOtp,
+        loginWithOtp,
+        signup,
+        completeOAuthLogin,
+        logout,
+        refreshSession
+      }}
     >
       {children}
     </AuthContext.Provider>

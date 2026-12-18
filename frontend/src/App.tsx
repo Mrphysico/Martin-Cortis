@@ -11,6 +11,7 @@ import { RequireAdmin, RequireAuth } from "./components/RouteGuards";
 import { HomePage } from "./pages/HomePage";
 import { CategoryPage } from "./pages/CategoryPage";
 import { LoginPage } from "./pages/LoginPage";
+import { OAuthCallbackPage } from "./pages/OAuthCallbackPage";
 import { SignupPage } from "./pages/SignupPage";
 import { AccountPage } from "./pages/AccountPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
@@ -49,6 +50,7 @@ export function App() {
                     <Route path="/women" element={<CategoryPage />} />
                     <Route path="/accessories" element={<CategoryPage />} />
                     <Route path="/login" element={<LoginPage />} />
+                    <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
                     <Route path="/signup" element={<SignupPage />} />
                     <Route path="/track" element={<TrackOrderPage />} />
 

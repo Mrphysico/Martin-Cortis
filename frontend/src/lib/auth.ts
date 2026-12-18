@@ -23,6 +23,8 @@ export interface SignupPayload {
   password: string;
 }
 
+export type OAuthProvider = "google" | "facebook";
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function isValidEmail(value: string): boolean {
@@ -114,6 +116,10 @@ export async function signupRequest(payload: SignupPayload): Promise<AuthSession
   );
   setAuthTokenAndSession(data.accessToken, data.user);
   return data.user;
+}
+
+export function beginOAuthLogin(provider: OAuthProvider): void {
+  window.location.assign(`${API_BASE}/api/auth/${provider}/start`);
 }
 
 export function logoutRequest(): void {

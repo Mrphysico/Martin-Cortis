@@ -28,6 +28,11 @@ export interface AuthSessionDto {
   role: "customer" | "admin";
 }
 
+export interface OAuthLoginProfile {
+  name: string;
+  email: string;
+}
+
 function toSessionDto(user: Pick<User, "id" | "name" | "email" | "mobile" | "role">): AuthSessionDto {
   return {
     id: user.id,
@@ -129,6 +134,33 @@ export async function loginUser(input: { identifier: string; password: string })
   if (!valid) {
     throw new HttpError(401, "Incorrect email/mobile or password.");
   }
+
+  return issueSessionTokens(user);
+}
+
+export async function loginOAuthUser(profile: OAuthLoginProfile) {
+  const email = profile.email.trim().toLowerCase();
+  const existing = await prisma.user.findUnique({ where: { email } });
+
+  if (existing) {
+    if (existing.blocked) {
+      throw new HttpError(403, "Your account has been suspended. Contact support.");
+    }
+    return issueSessionTokens(existing);
+  }
+
+  const randomPassword = crypto.randomBytes(24).toString("hex");
+  const passwordHash = await hashPassword(randomPassword);
+  const name = profile.name.trim() || email.split("@")[0] || "Member";
+  const user = await prisma.user.create({
+    data: {
+      name,
+      email,
+      passwordHash,
+      role: "customer",
+      blocked: false
+    }
+  });
 
   return issueSessionTokens(user);
 }

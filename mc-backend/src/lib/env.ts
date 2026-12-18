@@ -6,6 +6,7 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().min(1),
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
+  FRONTEND_URL: z.string().default("http://localhost:5173"),
   JWT_ACCESS_SECRET: z.string().min(16).default("mc-dev-access-secret-change-in-production-32chars"),
   JWT_REFRESH_SECRET: z.string().min(16).default("mc-dev-refresh-secret-change-in-production-32chars"),
   OTP_HMAC_SECRET: z.string().min(16).default("mc-dev-otp-secret-change-in-production-32chars"),
@@ -15,6 +16,12 @@ const EnvSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true"),
+  GOOGLE_CLIENT_ID: z.string().optional().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
+  GOOGLE_REDIRECT_URI: z.string().optional().default(""),
+  FACEBOOK_APP_ID: z.string().optional().default(""),
+  FACEBOOK_APP_SECRET: z.string().optional().default(""),
+  FACEBOOK_REDIRECT_URI: z.string().optional().default(""),
   AUTO_SEED_ON_EMPTY: z
     .string()
     .optional()

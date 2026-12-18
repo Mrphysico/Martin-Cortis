@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { AuthShell } from "../components/AuthShell";
-import { validateIdentifier } from "../lib/auth";
+import { beginOAuthLogin, validateIdentifier } from "../lib/auth";
 import type { AuthSession } from "../types";
 
 interface LocationState {
@@ -49,10 +49,17 @@ export function LoginPage() {
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const otpRef = useRef<HTMLInputElement>(null);
+  const oauthError = new URLSearchParams(location.search).get("oauth_error");
 
   useEffect(() => {
     document.title = "Log In — MARTIN CORTIS";
   }, []);
+
+  useEffect(() => {
+    if (oauthError) {
+      setFormError(oauthError);
+    }
+  }, [oauthError]);
 
   if (user) {
     return <Navigate to={user.role === "admin" ? "/admin" : "/"} replace />;
@@ -285,6 +292,31 @@ export function LoginPage() {
           <div className="flex-grow border-t border-ruleLine" />
           <span className="px-3 text-[11px] uppercase tracking-wider text-inkMuted">or</span>
           <div className="flex-grow border-t border-ruleLine" />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => beginOAuthLogin("google")}
+            disabled={isSubmitting}
+            className="w-full py-2.5 rounded border border-ruleLine hover:border-ink text-xs font-medium text-ink transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="mr-2 font-semibold text-[#4285F4]">
+              G
+            </span>
+            Continue with Google
+          </button>
+          <button
+            type="button"
+            onClick={() => beginOAuthLogin("facebook")}
+            disabled={isSubmitting}
+            className="w-full py-2.5 rounded border border-ruleLine hover:border-ink text-xs font-medium text-ink transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="mr-2 font-bold text-[#1877F2]">
+              f
+            </span>
+            Continue with Facebook
+          </button>
         </div>
 
         <button

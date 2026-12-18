@@ -1,6 +1,7 @@
-import { Router, type Response } from "express";
+import { Router, type Request, type Response } from "express";
 import { REFRESH_COOKIE_NAME } from "../../lib/constants";
 import { env } from "../../lib/env";
+import { HttpError } from "../../lib/errors";
 import { parseSchema } from "../../lib/validate";
 import { authRateLimiter, otpRateLimiter } from "../../middleware/rateLimit";
 import { LoginSchema, OtpRequestSchema, OtpVerifySchema, SignupSchema } from "./auth.schemas";
@@ -12,8 +13,15 @@ import {
   signupUser,
   verifyOtpChallenge
 } from "./auth.service";
+import {
+  createOAuthState,
+  getOAuthAuthorizationUrl,
+  loginWithOAuth,
+  type OAuthProvider
+} from "./oauth.service";
 
 export const authRouter = Router();
+const OAUTH_STATE_COOKIE_NAME = "mc_oauth_state";
 
 function setRefreshCookie(res: Response, token: string, expiresAt: Date, persistent = true) {
   res.cookie(REFRESH_COOKIE_NAME, token, {
@@ -32,6 +40,66 @@ function clearRefreshCookie(res: Response) {
     secure: env.COOKIE_SECURE,
     path: "/api/auth"
   });
+}
+
+function setOAuthStateCookie(res: Response, state: string) {
+  res.cookie(OAUTH_STATE_COOKIE_NAME, state, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: env.COOKIE_SECURE,
+    path: "/api/auth",
+    maxAge: 10 * 60 * 1000
+  });
+}
+
+function clearOAuthStateCookie(res: Response) {
+  res.clearCookie(OAUTH_STATE_COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: env.COOKIE_SECURE,
+    path: "/api/auth"
+  });
+}
+
+function frontendRedirect(res: Response, path: string) {
+  res.redirect(`${env.FRONTEND_URL.replace(/\/+$/, "")}${path}`);
+}
+
+function redirectOAuthError(res: Response, message: string) {
+  frontendRedirect(res, `/login?oauth_error=${encodeURIComponent(message)}`);
+}
+
+async function handleOAuthCallback(
+  provider: OAuthProvider,
+  req: Request,
+  res: Response
+) {
+  clearOAuthStateCookie(res);
+  const rawState = req.cookies?.[OAUTH_STATE_COOKIE_NAME] as string | undefined;
+  const state = typeof req.query.state === "string" ? req.query.state : "";
+  const code = typeof req.query.code === "string" ? req.query.code : "";
+  const providerError = typeof req.query.error === "string" ? req.query.error : "";
+
+  if (providerError) {
+    redirectOAuthError(res, "Social login was cancelled.");
+    return;
+  }
+  if (!rawState || !state || rawState !== state || !code) {
+    redirectOAuthError(res, "Social login could not be verified.");
+    return;
+  }
+
+  try {
+    const result = await loginWithOAuth(provider, code);
+    setRefreshCookie(res, result.refreshToken, result.expiresAt, true);
+    frontendRedirect(res, "/oauth/callback");
+  } catch (err) {
+    const message =
+      err instanceof HttpError
+        ? err.message
+        : "Social login could not be completed. Please try again.";
+    redirectOAuthError(res, message);
+  }
 }
 
 authRouter.post("/signup", authRateLimiter, async (req, res) => {
@@ -90,4 +158,24 @@ authRouter.post("/otp/verify", otpRateLimiter, async (req, res) => {
     user: result.user,
     accessToken: result.accessToken
   });
+});
+
+authRouter.get("/google/start", authRateLimiter, (_req, res) => {
+  const state = createOAuthState();
+  setOAuthStateCookie(res, state);
+  res.redirect(getOAuthAuthorizationUrl("google", state));
+});
+
+authRouter.get("/facebook/start", authRateLimiter, (_req, res) => {
+  const state = createOAuthState();
+  setOAuthStateCookie(res, state);
+  res.redirect(getOAuthAuthorizationUrl("facebook", state));
+});
+
+authRouter.get("/google/callback", async (req, res) => {
+  await handleOAuthCallback("google", req, res);
+});
+
+authRouter.get("/facebook/callback", async (req, res) => {
+  await handleOAuthCallback("facebook", req, res);
 });
