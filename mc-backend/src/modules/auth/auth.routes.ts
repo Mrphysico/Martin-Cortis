@@ -92,7 +92,10 @@ async function handleOAuthCallback(
   try {
     const result = await loginWithOAuth(provider, code);
     setRefreshCookie(res, result.refreshToken, result.expiresAt, true);
-    frontendRedirect(res, "/oauth/callback");
+    frontendRedirect(
+      res,
+      `/oauth/callback#access_token=${encodeURIComponent(result.accessToken)}`
+    );
   } catch (err) {
     const message =
       err instanceof HttpError

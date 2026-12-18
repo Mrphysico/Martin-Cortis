@@ -1,6 +1,7 @@
 import {
   API_BASE,
   apiFetch,
+  getAccessToken,
   refreshAuthSession,
   setAuthTokenAndSession
 } from "./api";
@@ -67,6 +68,16 @@ export function getStoredSession(): AuthSession | null {
 }
 
 export async function restoreSession(): Promise<AuthSession | null> {
+  const storedAccessToken = getAccessToken();
+  if (storedAccessToken) {
+    try {
+      const user = await apiFetch<AuthSession>("/api/me", { auth: true });
+      setAuthTokenAndSession(storedAccessToken, user);
+      return user;
+    } catch {
+      setAuthTokenAndSession(null, null);
+    }
+  }
   return refreshAuthSession();
 }
 
@@ -120,6 +131,15 @@ export async function signupRequest(payload: SignupPayload): Promise<AuthSession
 
 export function beginOAuthLogin(provider: OAuthProvider): void {
   window.location.assign(`${API_BASE}/api/auth/${provider}/start`);
+}
+
+export async function completeOAuthLoginRequest(
+  accessToken: string
+): Promise<AuthSession> {
+  setAuthTokenAndSession(accessToken, null);
+  const user = await apiFetch<AuthSession>("/api/me", { auth: true });
+  setAuthTokenAndSession(accessToken, user);
+  return user;
 }
 
 export function logoutRequest(): void {

@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   getStoredSession,
+  completeOAuthLoginRequest,
   loginRequest,
   logoutRequest,
   otpLoginRequest,
@@ -26,7 +27,7 @@ interface AuthContextValue {
   requestOtp: (identifier: string) => Promise<void>;
   loginWithOtp: (identifier: string, code: string) => Promise<AuthSession>;
   signup: (payload: SignupPayload) => Promise<AuthSession>;
-  completeOAuthLogin: () => Promise<AuthSession | null>;
+  completeOAuthLogin: (accessToken: string) => Promise<AuthSession>;
   logout: () => void;
   refreshSession: () => void;
 }
@@ -101,8 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return session;
   }, []);
 
-  const completeOAuthLogin = useCallback(async () => {
-    const session = await restoreSession();
+  const completeOAuthLogin = useCallback(async (accessToken: string) => {
+    const session = await completeOAuthLoginRequest(accessToken);
     setUser(session);
     return session;
   }, []);

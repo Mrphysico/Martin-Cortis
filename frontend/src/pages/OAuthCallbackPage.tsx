@@ -9,17 +9,26 @@ export function OAuthCallbackPage() {
 
   useEffect(() => {
     let active = true;
-    completeOAuthLogin()
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const accessToken = params.get("access_token");
+    if (!accessToken) {
+      navigate(
+        "/login?oauth_error=Social%20login%20could%20not%20be%20completed.",
+        { replace: true }
+      );
+      return;
+    }
+
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}`
+    );
+
+    completeOAuthLogin(accessToken)
       .then((session) => {
         if (!active) return;
-        if (!session) {
-          navigate(
-            "/login?oauth_error=Social%20login%20could%20not%20be%20completed.",
-            { replace: true }
-          );
-          return;
-        }
-        navigate(session?.role === "admin" ? "/admin" : "/", { replace: true });
+        navigate(session.role === "admin" ? "/admin" : "/", { replace: true });
       })
       .catch(() => {
         if (!active) return;

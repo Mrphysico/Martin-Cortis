@@ -24,7 +24,19 @@ export function resolveApiAssetUrl(url: string): string {
 const API_UNAVAILABLE_MESSAGE =
   "Backend API is not connected to this site. Deploy mc-backend and configure VITE_API_BASE_URL.";
 
-let accessTokenMemory: string | null = null;
+const ACCESS_TOKEN_STORAGE_KEY = "mc_access_token";
+
+function readStoredAccessToken(): string | null {
+  try {
+    return typeof window === "undefined"
+      ? null
+      : window.sessionStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+let accessTokenMemory: string | null = readStoredAccessToken();
 let refreshPromise: Promise<string | null> | null = null;
 
 export function getAccessToken(): string | null {
@@ -38,6 +50,11 @@ export function setAuthTokenAndSession(
   accessTokenMemory = accessToken;
   try {
     if (typeof window !== "undefined") {
+      if (accessToken) {
+        window.sessionStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken);
+      } else {
+        window.sessionStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+      }
       if (user) {
         window.localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(user));
       } else {
