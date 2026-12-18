@@ -68,7 +68,6 @@ export interface SaleEvent {
   id: string;
   title: string;
   posterUrl: string | null;
-  videoUrl: string | null;
   discountPercent: number;
   productIds: string[];
   startAt: string;

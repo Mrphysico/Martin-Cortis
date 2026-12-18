@@ -7,7 +7,6 @@ export interface SaleEventDto {
   id: string;
   title: string;
   posterUrl: string | null;
-  videoUrl: string | null;
   discountPercent: number;
   productIds: string[];
   startAt: string;
@@ -21,7 +20,6 @@ export function serializeSaleEvent(row: SaleEvent): SaleEventDto {
     id: row.id,
     title: row.title,
     posterUrl: row.posterUrl,
-    videoUrl: row.videoUrl,
     discountPercent: row.discountPercent,
     productIds: row.productIds,
     startAt: row.startAt.toISOString(),
@@ -92,7 +90,6 @@ export async function adminCreateSaleEvent(
     data: {
       title: input.title,
       posterUrl: input.posterUrl,
-      videoUrl: input.videoUrl,
       discountPercent: input.discountPercent,
       productIds,
       startAt: input.startAt,

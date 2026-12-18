@@ -14,7 +14,7 @@ export function EventPopup() {
     listActiveSaleEvents()
       .then((events) => {
         if (!active) return;
-        const nextEvent = events.find((item) => item.posterUrl || item.videoUrl);
+        const nextEvent = events.find((item) => item.posterUrl);
         if (!nextEvent) return;
         const sessionKey = `${EVENT_POPUP_SESSION_KEY}:${nextEvent.id}`;
         if (window.sessionStorage.getItem(sessionKey) !== "1") {
@@ -55,17 +55,7 @@ export function EventPopup() {
         >
           &times;
         </button>
-        {event.videoUrl ? (
-          <video
-            src={resolveApiAssetUrl(event.videoUrl)}
-            controls
-            autoPlay
-            muted
-            playsInline
-            aria-label={`${event.title} sale video`}
-            className="max-h-[92vh] w-full object-contain"
-          />
-        ) : event.posterUrl ? (
+        {event.posterUrl ? (
         <Link
           to="/#catalog"
           onClick={dismiss}

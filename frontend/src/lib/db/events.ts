@@ -3,8 +3,7 @@ import { apiFetch } from "../api";
 
 export interface CreateSaleEventInput {
   title: string;
-  posterUrl?: string | null;
-  videoUrl?: string | null;
+  posterUrl: string;
   discountPercent: number;
   productIds: string[];
   startAt: string;
