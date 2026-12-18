@@ -12,7 +12,7 @@ export function Hero() {
       >
         <video
           className="hero-banner-img"
-          src="/assets/hero-loop.mp4"
+          src={MEDIA_URLS.heroVideo}
           autoPlay
           muted
           loop
