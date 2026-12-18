@@ -8,10 +8,12 @@ import { apiFetch } from "../api";
 export async function listReviews(options?: {
   productId?: string;
   limit?: number;
+  sort?: "newest" | "rating";
 }): Promise<ReviewsResponse> {
   const params = new URLSearchParams();
   if (options?.productId) params.set("productId", options.productId);
   if (options?.limit) params.set("limit", String(options.limit));
+  if (options?.sort) params.set("sort", options.sort);
   const qs = params.toString();
   return apiFetch<ReviewsResponse>(`/api/reviews${qs ? `?${qs}` : ""}`);
 }

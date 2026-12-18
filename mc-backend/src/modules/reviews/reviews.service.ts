@@ -55,17 +55,22 @@ export function serializeReview(
 export async function listPublishedReviews(options?: {
   productId?: string;
   limit?: number;
+  sortBy?: "newest" | "rating";
 }): Promise<ReviewsListDto> {
   const where = {
     published: true,
     ...(options?.productId ? { productId: options.productId } : {})
   };
   const limit = Math.min(Math.max(1, options?.limit ?? 30), 100);
+  const orderBy =
+    options?.sortBy === "rating"
+      ? [{ rating: "desc" as const }, { createdAt: "desc" as const }]
+      : { createdAt: "desc" as const };
 
   const rows = await prisma.review.findMany({
     where,
     include: { product: { select: { title: true } } },
-    orderBy: { createdAt: "desc" },
+    orderBy,
     take: limit
   });
   const agg = await prisma.review.aggregate({

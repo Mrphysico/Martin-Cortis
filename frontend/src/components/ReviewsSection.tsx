@@ -34,7 +34,7 @@ export function ReviewsSection() {
 
   const loadReviews = useCallback(async () => {
     try {
-      const data = await listReviews({ limit: 12 });
+      const data = await listReviews({ limit: 3, sort: "rating" });
       setReviews(data.reviews);
     } catch {
       // keep existing state on transient error
@@ -75,7 +75,15 @@ export function ReviewsSection() {
         },
         Boolean(user)
       );
-      setReviews((prev) => [created, ...prev]);
+      setReviews((prev) =>
+        [created, ...prev]
+          .sort(
+            (a, b) =>
+              b.rating - a.rating ||
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          )
+          .slice(0, 3)
+      );
       setTitle("");
       setComment("");
       setProductId("");
