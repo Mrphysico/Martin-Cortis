@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent
+} from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   createSupportConversation,
@@ -8,6 +15,12 @@ import {
 import type { SupportConversation } from "../types";
 
 const CONVERSATION_STORAGE_KEY = "mc-support-conversation-v1";
+const CHAT_POSITION_STORAGE_KEY = "mc-support-chat-position-v1";
+
+interface ChatPosition {
+  x: number;
+  y: number;
+}
 
 interface StoredSupportRef {
   id: string;
@@ -39,8 +52,59 @@ export function SupportChat() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [position, setPosition] = useState<ChatPosition | null>(null);
+  const positionRef = useRef<ChatPosition | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
 
   const storageKey = `${CONVERSATION_STORAGE_KEY}:${user?.id || "guest"}`;
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(CHAT_POSITION_STORAGE_KEY);
+      if (!stored) return;
+      const parsed = JSON.parse(stored) as Partial<ChatPosition>;
+      if (
+        typeof parsed.x === "number" &&
+        typeof parsed.y === "number" &&
+        Number.isFinite(parsed.x) &&
+        Number.isFinite(parsed.y)
+      ) {
+        const saved = { x: parsed.x, y: parsed.y };
+        positionRef.current = saved;
+        setPosition(saved);
+      }
+    } catch {
+      // Ignore invalid saved positions.
+    }
+  }, []);
+
+  useEffect(() => {
+    const clampSavedPosition = () => {
+      if (!position || !rootRef.current) return;
+      const rect = rootRef.current.getBoundingClientRect();
+      const maxX = Math.max(0, window.innerWidth - rect.width);
+      const maxY = Math.max(0, window.innerHeight - rect.height);
+      const next = {
+        x: Math.min(Math.max(0, position.x), maxX),
+        y: Math.min(Math.max(0, position.y), maxY)
+      };
+      if (next.x !== position.x || next.y !== position.y) {
+        positionRef.current = next;
+        setPosition(next);
+      }
+    };
+    window.addEventListener("resize", clampSavedPosition);
+    return () => window.removeEventListener("resize", clampSavedPosition);
+  }, [position]);
 
   useEffect(() => {
     if (user) {
@@ -157,14 +221,90 @@ export function SupportChat() {
     setError(null);
   };
 
+  const beginDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("button") && event.currentTarget.tagName !== "BUTTON") {
+      return;
+    }
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    const origin = position || { x: rect.left, y: rect.top };
+    if (!position) setPosition(origin);
+    suppressClickRef.current = false;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: origin.x,
+      originY: origin.y,
+      moved: false
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const moveDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId || !rootRef.current) return;
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (Math.abs(deltaX) + Math.abs(deltaY) > 3) drag.moved = true;
+    if (!drag.moved) return;
+
+    event.preventDefault();
+    const rect = rootRef.current.getBoundingClientRect();
+    const maxX = Math.max(0, window.innerWidth - rect.width);
+    const maxY = Math.max(0, window.innerHeight - rect.height);
+    const next = {
+      x: Math.min(Math.max(0, drag.originX + deltaX), maxX),
+      y: Math.min(Math.max(0, drag.originY + deltaY), maxY)
+    };
+    positionRef.current = next;
+    setPosition(next);
+  };
+
+  const endDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    suppressClickRef.current = drag.moved;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (drag.moved && positionRef.current) {
+      try {
+        window.localStorage.setItem(
+          CHAT_POSITION_STORAGE_KEY,
+          JSON.stringify(positionRef.current)
+        );
+      } catch {
+        // Ignore storage errors.
+      }
+    }
+  };
+
   return (
-    <div className="fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
+    <div
+      ref={rootRef}
+      style={
+        position
+          ? { left: position.x, top: position.y, right: "auto", bottom: "auto" }
+          : undefined
+      }
+      className="fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6"
+    >
       {open && (
         <section
           aria-label="Customer support chat"
           className="mb-3 flex h-[min(520px,calc(100vh-110px))] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded border border-ruleLine bg-newsprint shadow-2xl"
         >
-          <header className="flex items-center justify-between border-b border-ruleLine bg-ink px-4 py-3 text-newsprint">
+          <header
+            onPointerDown={beginDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            className="flex touch-none cursor-move items-center justify-between border-b border-ruleLine bg-ink px-4 py-3 text-newsprint"
+          >
             <div>
               <p className="text-sm font-semibold">Martin Cortis Support</p>
               <p className="text-[10px] text-newsprint/70">
@@ -298,9 +438,19 @@ export function SupportChat() {
 
       <button
         type="button"
-        onClick={() => setOpen((current) => !current)}
+        onPointerDown={beginDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClick={() => {
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
+          setOpen((current) => !current);
+        }}
         aria-label={open ? "Close support chat" : "Open support chat"}
-        className="ml-auto flex h-14 items-center gap-2 rounded-full bg-rust px-5 text-xs font-semibold text-newsprint shadow-lg hover:bg-rustHover cursor-pointer"
+        className="ml-auto flex touch-none cursor-grab active:cursor-grabbing h-14 items-center gap-2 rounded-full bg-rust px-5 text-xs font-semibold text-newsprint shadow-lg hover:bg-rustHover"
       >
         <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.42-4.03 8-9 8a9.8 9.8 0 0 1-4-.84L3 21l1.55-4.03A7.5 7.5 0 0 1 3 12c0-4.42 4.03-8 9-8s9 3.58 9 8Z" />
