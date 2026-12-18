@@ -21,8 +21,26 @@ export function Header() {
   } = useStore();
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    try {
+      return window.localStorage.getItem("mc-theme") === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
   const searchInputRef = useRef<HTMLInputElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    try {
+      window.localStorage.setItem("mc-theme", theme);
+    } catch {
+      // Keep the chosen theme for this page even if storage is unavailable.
+    }
+    return () => root.removeAttribute("data-theme");
+  }, [theme]);
 
   useEffect(() => {
     if (isSearchOpen) {
@@ -154,6 +172,11 @@ export function Header() {
 
         {/* Right Utility Icons: Track Order, Search, Admin (admins), Account, Bag */}
         <div className="flex items-center justify-end gap-0 sm:gap-3 min-w-0">
+          <ThemeToggle
+            theme={theme}
+            onToggle={() => setTheme((current) => current === "light" ? "dark" : "light")}
+            className="hidden lg:inline-flex"
+          />
           <button
             id="open-order-btn"
             type="button"
@@ -325,6 +348,12 @@ export function Header() {
         id="mobile-menu"
         className={`${isMobileMenuOpen ? "" : "hidden "}lg:hidden border-t border-ruleLine bg-newsprint px-4 py-3 space-y-1`}
       >
+        <ThemeToggle
+          theme={theme}
+          onToggle={() => setTheme((current) => current === "light" ? "dark" : "light")}
+          className="flex w-full justify-between border-b border-ruleLine py-2.5 text-sm"
+          showLabel
+        />
         <NavLink
           to="/men"
           onClick={closeMobileMenu}
@@ -383,5 +412,41 @@ export function Header() {
         )}
       </div>
     </header>
+  );
+}
+
+function ThemeToggle({
+  theme,
+  onToggle,
+  className,
+  showLabel = false
+}: {
+  theme: "light" | "dark";
+  onToggle: () => void;
+  className: string;
+  showLabel?: boolean;
+}) {
+  const nextTheme = theme === "light" ? "dark" : "light";
+
+  return (
+    <button
+      type="button"
+      aria-label={`Switch to ${nextTheme} mode`}
+      title={`Switch to ${nextTheme} mode`}
+      onClick={onToggle}
+      className={`${className} items-center gap-2 rounded px-2 py-2 text-ink hover:bg-newsprintWarm hover:text-rust transition-colors cursor-pointer`}
+    >
+      {theme === "light" ? (
+        <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M20.5 15.5A8.5 8.5 0 018.5 3.5 8.5 8.5 0 1020.5 15.5z" />
+        </svg>
+      ) : (
+        <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+      )}
+      {showLabel && <span>{nextTheme === "dark" ? "Dark mode" : "Light mode"}</span>}
+    </button>
   );
 }

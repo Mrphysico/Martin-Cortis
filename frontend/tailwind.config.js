@@ -4,14 +4,14 @@ export default {
   theme: {
     extend: {
       colors: {
-        newsprint: "#FFFFFF",
-        newsprintWarm: "#F8F8F7",
-        newsprintDeep: "#EFECE6",
-        ink: "#1D1D1D",
-        inkMuted: "#555555",
-        ruleLine: "#E5E5E5",
-        rust: "#B84A1A",
-        rustHover: "#9A3B12"
+        newsprint: "rgb(var(--color-newsprint) / <alpha-value>)",
+        newsprintWarm: "rgb(var(--color-newsprint-warm) / <alpha-value>)",
+        newsprintDeep: "rgb(var(--color-newsprint-deep) / <alpha-value>)",
+        ink: "rgb(var(--color-ink) / <alpha-value>)",
+        inkMuted: "rgb(var(--color-ink-muted) / <alpha-value>)",
+        ruleLine: "rgb(var(--color-rule-line) / <alpha-value>)",
+        rust: "rgb(var(--color-rust) / <alpha-value>)",
+        rustHover: "rgb(var(--color-rust-hover) / <alpha-value>)"
       },
       fontFamily: {
         serif: ['"Playfair Display"', '"Cormorant Garamond"', "Georgia", "serif"],

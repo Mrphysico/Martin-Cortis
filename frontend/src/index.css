@@ -2,6 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --color-newsprint: 255 255 255;
+  --color-newsprint-warm: 248 248 247;
+  --color-newsprint-deep: 239 236 230;
+  --color-ink: 29 29 29;
+  --color-ink-muted: 85 85 85;
+  --color-rule-line: 229 229 229;
+  --color-rust: 184 74 26;
+  --color-rust-hover: 154 59 18;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-newsprint: 20 21 23;
+  --color-newsprint-warm: 28 30 33;
+  --color-newsprint-deep: 40 43 47;
+  --color-ink: 239 237 232;
+  --color-ink-muted: 177 178 181;
+  --color-rule-line: 57 60 65;
+  --color-rust: 230 126 78;
+  --color-rust-hover: 244 148 98;
+}
+
 @keyframes snow-cap-build {
   from { transform: scaleY(0.3); }
   to { transform: scaleY(1); }
@@ -72,8 +96,8 @@
 
     /* Clean, bright white surface */
     body {
-      background-color: #FFFFFF;
-      color: #1D1D1D;
+      background-color: rgb(var(--color-newsprint));
+      color: rgb(var(--color-ink));
       font-family: "Inter", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
@@ -318,6 +342,57 @@
       color: #555555;
       margin: 16px auto 0;
       max-width: 540px;
+    }
+
+    :root[data-theme="dark"] body {
+      background-color: rgb(var(--color-newsprint));
+      color: rgb(var(--color-ink));
+    }
+
+    :root[data-theme="dark"] .bg-white {
+      background-color: rgb(var(--color-newsprint)) !important;
+    }
+
+    :root[data-theme="dark"] [class~="text-[#1D1D1D]"] {
+      color: rgb(var(--color-ink)) !important;
+    }
+
+    :root[data-theme="dark"] [class~="border-[#EAEAEA]"],
+    :root[data-theme="dark"] [class~="border-[#E5E5E5]"] {
+      border-color: rgb(var(--color-rule-line)) !important;
+    }
+
+    :root[data-theme="dark"] .compare {
+      border-color: rgb(var(--color-rule-line));
+      background-color: rgb(var(--color-newsprint));
+    }
+
+    :root[data-theme="dark"] .compare h2,
+    :root[data-theme="dark"] .cmp .tag,
+    :root[data-theme="dark"] .cmp-spec,
+    :root[data-theme="dark"] .cmp-spec li strong,
+    :root[data-theme="dark"] .cmp .knob {
+      color: rgb(var(--color-ink));
+    }
+
+    :root[data-theme="dark"] .cmp {
+      border-color: rgb(var(--color-rule-line));
+      background-color: rgb(var(--color-newsprint-deep));
+    }
+
+    :root[data-theme="dark"] .cmp .tag,
+    :root[data-theme="dark"] .cmp-spec,
+    :root[data-theme="dark"] .cmp .knob {
+      background-color: rgb(var(--color-newsprint-warm));
+    }
+
+    :root[data-theme="dark"] .cmp-spec li {
+      color: rgb(var(--color-ink-muted));
+      border-color: rgb(var(--color-rule-line));
+    }
+
+    :root[data-theme="dark"] .compare .cap {
+      color: rgb(var(--color-ink-muted));
     }
 
     @media (max-width: 640px) {
