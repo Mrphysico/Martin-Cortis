@@ -54,6 +54,9 @@ export function SupportChat() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(() =>
+    window.matchMedia("(max-width: 639px)").matches
+  );
   const [position, setPosition] = useState<ChatPosition | null>(null);
   const positionRef = useRef<ChatPosition | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -68,6 +71,14 @@ export function SupportChat() {
   const suppressClickRef = useRef(false);
 
   const storageKey = `${CONVERSATION_STORAGE_KEY}:${user?.id || "guest"}`;
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 639px)");
+    const updateMobile = () => setIsMobile(mediaQuery.matches);
+    updateMobile();
+    mediaQuery.addEventListener("change", updateMobile);
+    return () => mediaQuery.removeEventListener("change", updateMobile);
+  }, []);
 
   useEffect(() => {
     try {
@@ -285,7 +296,7 @@ export function SupportChat() {
     }
   };
 
-  if (isBagOpen || isProductModalOpen) return null;
+  if (isMobile && (isBagOpen || isProductModalOpen)) return null;
 
   return (
     <div
