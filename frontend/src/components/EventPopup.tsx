@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { listActiveSaleEvents } from "../lib/db";
 import { resolveApiAssetUrl } from "../lib/api";
 import type { SaleEvent } from "../types";
@@ -54,11 +55,18 @@ export function EventPopup() {
         >
           &times;
         </button>
-        <img
-          src={resolveApiAssetUrl(event.posterUrl)}
-          alt={`${event.title} sale poster`}
-          className="max-h-[92vh] w-full object-contain"
-        />
+        <Link
+          to="/#catalog"
+          onClick={dismiss}
+          aria-label={`Shop ${event.title} sale`}
+          className="block cursor-pointer"
+        >
+          <img
+            src={resolveApiAssetUrl(event.posterUrl)}
+            alt={`${event.title} sale poster`}
+            className="max-h-[92vh] w-full object-contain"
+          />
+        </Link>
       </div>
     </div>
   );
