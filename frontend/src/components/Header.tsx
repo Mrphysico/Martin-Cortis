@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { MEDIA_URLS } from "../lib/media";
 import { useStore } from "../context/StoreContext";
 
 export function Header() {
@@ -144,7 +145,7 @@ export function Header() {
             aria-label="Martin Cortis Home"
           >
             <img
-              src="/assets/martin-cortis-logo.jpeg"
+              src={MEDIA_URLS.logo}
               alt="Martin Cortis"
               className="h-11 w-[210px] min-[380px]:h-12 min-[380px]:w-[230px] sm:h-14 sm:w-[290px] object-contain"
             />

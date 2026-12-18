@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MEDIA_URLS } from "../lib/media";
 
 interface AuthShellProps {
   children: ReactNode;
@@ -11,7 +12,7 @@ export function AuthShell({ children }: AuthShellProps) {
         {/* Editorial Left Panel (Desktop Only) */}
         <div className="hidden lg:flex lg:col-span-6 relative rounded overflow-hidden border border-ruleLine bg-[#2A2926] min-h-[540px]">
           <img
-            src="/assets/auth-editorial.jpg"
+            src={MEDIA_URLS.authEditorial}
             alt="Model in dark tailored suit and long overcoat walking along an evening cobblestone boulevard"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />

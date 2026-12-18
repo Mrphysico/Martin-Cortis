@@ -115,14 +115,27 @@ export interface ProductInput {
   published: boolean;
 }
 
-export async function uploadAdminImage(src: string): Promise<string> {
-  if (!src.startsWith("data:image/")) return src;
+export async function uploadAdminMedia(
+  src: string,
+  resourceType: "image" | "video" = "image"
+): Promise<string> {
+  if (!src.startsWith("data:image/") && !src.startsWith("data:video/")) {
+    return src;
+  }
   const uploaded = await apiFetch<{ url: string }>("/api/admin/uploads", {
     method: "POST",
     auth: true,
-    body: JSON.stringify({ dataUrl: src })
+    body: JSON.stringify({ dataUrl: src, resourceType })
   });
   return uploaded.url;
+}
+
+export async function uploadAdminImage(src: string): Promise<string> {
+  return uploadAdminMedia(src, "image");
+}
+
+export async function uploadAdminVideo(src: string): Promise<string> {
+  return uploadAdminMedia(src, "video");
 }
 
 async function resolveProductImages(

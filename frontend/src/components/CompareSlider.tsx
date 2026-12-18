@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type PointerEvent
 } from "react";
+import { MEDIA_URLS } from "../lib/media";
 
 export function CompareSlider() {
   const cmpRef = useRef<HTMLDivElement>(null);
@@ -96,7 +97,7 @@ export function CompareSlider() {
         {/* Base Layer (Image A: Other shirts) */}
         <img
           className="cmp-a"
-          src="/assets/compare-other-shirt.jpg"
+          src={MEDIA_URLS.compareOtherShirt}
           alt="Model in an ordinary shirt"
           draggable={false}
         />
@@ -104,7 +105,7 @@ export function CompareSlider() {
         {/* Top Revealed Layer (Image B: Our shirt) */}
         <img
           className="cmp-b"
-          src="/assets/compare-our-shirt.jpg"
+          src={MEDIA_URLS.compareOurShirt}
           alt="Same model in our shirt"
           draggable={false}
         />

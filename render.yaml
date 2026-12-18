@@ -54,11 +54,15 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
-      - key: CLOUDINARY_CLOUD_NAME
+      - key: R2_ACCOUNT_ID
         sync: false
-      - key: CLOUDINARY_API_KEY
+      - key: R2_ACCESS_KEY_ID
         sync: false
-      - key: CLOUDINARY_API_SECRET
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: R2_PUBLIC_BASE_URL
         sync: false
 
   - type: web
@@ -73,6 +77,16 @@ services:
           type: web
           name: martin-cortis-api
           property: host
+      - key: VITE_MARTIN_CORTIS_LOGO_URL
+        sync: false
+      - key: VITE_AUTH_EDITORIAL_URL
+        sync: false
+      - key: VITE_COMPARE_OUR_SHIRT_URL
+        sync: false
+      - key: VITE_COMPARE_OTHER_SHIRT_URL
+        sync: false
+      - key: VITE_HERO_VIDEO_URL
+        sync: false
     routes:
       - type: rewrite
         source: /*

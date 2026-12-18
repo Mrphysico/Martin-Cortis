@@ -3,9 +3,9 @@ import { parseSchema } from "../../lib/validate";
 import { requireAuth } from "../../middleware/auth";
 import { requireAdmin } from "../../middleware/requireAdmin";
 import {
-  getCloudinarySignature,
-  UploadImageSchema,
-  uploadProductImage
+  getMediaUploadMode,
+  UploadMediaSchema,
+  uploadMedia
 } from "./uploads.service";
 
 export const uploadsRouter = Router();
@@ -13,11 +13,11 @@ export const uploadsRouter = Router();
 uploadsRouter.use(requireAuth, requireAdmin);
 
 uploadsRouter.post("/signature", (_req, res) => {
-  res.json(getCloudinarySignature());
+  res.json(getMediaUploadMode());
 });
 
 uploadsRouter.post("/", async (req, res) => {
-  const input = parseSchema(UploadImageSchema, req.body);
-  const result = await uploadProductImage(input.dataUrl);
+  const input = parseSchema(UploadMediaSchema, req.body);
+  const result = await uploadMedia(input.dataUrl, input.resourceType);
   res.status(201).json(result);
 });
