@@ -253,7 +253,7 @@ model StoreSettings {
   shippingFee           Int      @default(99)
   lowStockThreshold     Int      @default(5)
   supportEmail          String   @default("support@martincortis.com")
-  supportPhone          String   @default("+91 22 4890 1234")
+  supportPhone          String   @default("+91 6202477456")
   announcement          String?
   whatsappUrl           String?
   instagramUrl          String?

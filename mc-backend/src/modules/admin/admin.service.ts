@@ -1115,7 +1115,7 @@ export async function adminUpdateSettings(
             shippingFee: Math.max(0, Math.round(patch.shippingFee ?? 99)),
             lowStockThreshold: Math.max(1, Math.round(patch.lowStockThreshold ?? 5)),
             supportEmail: (patch.supportEmail ?? "support@martincortis.com").trim(),
-            supportPhone: (patch.supportPhone ?? "+91 22 4890 1234").trim(),
+            supportPhone: (patch.supportPhone ?? "+91 6202477456").trim(),
             announcement: patch.announcement?.trim() || null,
             whatsappUrl: patch.whatsappUrl?.trim() || null,
             instagramUrl: patch.instagramUrl?.trim() || null,
@@ -1163,7 +1163,7 @@ export async function adminExportSnapshot() {
           shippingFee: 99,
           lowStockThreshold: 5,
           supportEmail: "support@martincortis.com",
-          supportPhone: "+91 22 4890 1234"
+          supportPhone: "+91 6202477456"
         },
     activity
   };

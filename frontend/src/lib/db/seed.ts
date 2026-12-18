@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shippingFee: 99,
   lowStockThreshold: 5,
   supportEmail: "support@martincortis.com",
-  supportPhone: "+91 22 4890 1234",
+  supportPhone: "+91 6202477456",
   announcement: undefined,
   whatsappUrl: "https://wa.me/919819319689"
 };
