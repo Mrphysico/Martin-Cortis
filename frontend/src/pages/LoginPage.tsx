@@ -24,7 +24,7 @@ function resolveRedirectTarget(state: LocationState | null): string {
 }
 
 export function LoginPage() {
-  const { user, login, requestOtp, loginWithOtp } = useAuth();
+  const { user, login } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -40,14 +40,8 @@ export function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // One-Time Code flow
-  const [otpVisible, setOtpVisible] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [otpTouched, setOtpTouched] = useState(false);
-
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const otpRef = useRef<HTMLInputElement>(null);
   const oauthError = new URLSearchParams(location.search).get("oauth_error");
 
   useEffect(() => {
@@ -72,11 +66,6 @@ export function LoginPage() {
         ? "Enter your password."
         : null
       : null;
-  const otpError =
-    otpTouched && otpVisible && !/^\d{6}$/.test(otpCode.trim())
-      ? "Enter the 6-digit verification code."
-      : null;
-
   const redirectAfterAuth = (session: AuthSession) => {
     if (session.role === "admin") {
       navigate("/admin", { replace: true });
@@ -110,55 +99,6 @@ export function LoginPage() {
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Incorrect email/mobile or password."
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleOpenOtp = async () => {
-    setFormError(null);
-    setIdentifierTouched(true);
-    const idErr = validateIdentifier(identifier);
-    if (idErr) {
-      identifierRef.current?.focus();
-      return;
-    }
-    setIsSubmitting(true);
-    try {
-      await requestOtp(identifier);
-      setOtpVisible(true);
-      window.setTimeout(() => otpRef.current?.focus(), 0);
-    } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Could not send verification code."
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    setOtpTouched(true);
-    setFormError(null);
-    const idErr = validateIdentifier(identifier);
-    if (idErr) {
-      setIdentifierTouched(true);
-      identifierRef.current?.focus();
-      return;
-    }
-    if (!/^\d{6}$/.test(otpCode.trim())) {
-      otpRef.current?.focus();
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const session = await loginWithOtp(identifier, otpCode.trim());
-      redirectAfterAuth(session);
-    } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Could not verify one-time code."
       );
     } finally {
       setIsSubmitting(false);
@@ -279,7 +219,7 @@ export function LoginPage() {
           <div className="flex-grow border-t border-ruleLine" />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div>
           <button
             type="button"
             onClick={() => beginOAuthLogin("google")}
@@ -291,68 +231,7 @@ export function LoginPage() {
             </span>
             Continue with Google
           </button>
-          <button
-            type="button"
-            onClick={() => beginOAuthLogin("facebook")}
-            disabled={isSubmitting}
-            className="w-full py-2.5 rounded border border-ruleLine hover:border-ink text-xs font-medium text-ink transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <span aria-hidden="true" className="mr-2 font-bold text-[#1877F2]">
-              f
-            </span>
-            Continue with Facebook
-          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={handleOpenOtp}
-          disabled={isSubmitting}
-          className="w-full py-2.5 rounded border border-ruleLine hover:border-ink text-xs font-medium text-ink transition-colors cursor-pointer disabled:opacity-50"
-        >
-          Continue with One-Time Code
-        </button>
-
-        {otpVisible && (
-          <div className="p-4 rounded border border-ruleLine bg-newsprintWarm/50 space-y-3">
-            <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded">
-              Verification code sent to {identifier.trim()}. Enter the 6-digit code below.
-            </p>
-            <div>
-              <label htmlFor="login-otp" className="block text-xs font-medium text-ink mb-1.5">
-                One-Time Code (6 digits)
-              </label>
-              <input
-                ref={otpRef}
-                id="login-otp"
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                autoComplete="one-time-code"
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                onBlur={() => setOtpTouched(true)}
-                placeholder="123456"
-                aria-invalid={Boolean(otpError)}
-                aria-describedby={otpError ? "login-otp-error" : undefined}
-                className="w-full px-3.5 py-2.5 rounded bg-newsprintWarm/60 border border-ruleLine text-xs text-ink focus:outline-none focus:border-ink"
-              />
-              {otpError && (
-                <p id="login-otp-error" className="mt-1 text-xs text-[#8A3912]">
-                  {otpError}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={handleVerifyOtp}
-              disabled={isSubmitting}
-              className="w-full py-2.5 rounded bg-ink text-newsprint text-xs uppercase tracking-wider font-medium cursor-pointer disabled:opacity-50"
-            >
-              Verify Code
-            </button>
-          </div>
-        )}
 
         <p className="text-xs text-center text-inkMuted pt-1">
           New to Martin Cortis?{" "}
