@@ -45,7 +45,7 @@ export const CATEGORY_META: Record<CategorySlug, CategoryMeta> = {
     eyebrow: "MENS",
     title: "Mens Engineered Cargos",
     subtitle: "8-pocket stretch ripstop built for rides and treks",
-    pageTitle: "Mens — MARTIN CORTIS"
+    pageTitle: "Mens — MORRIS MILLER"
   },
   women: {
     slug: "women",
@@ -55,7 +55,7 @@ export const CATEGORY_META: Record<CategorySlug, CategoryMeta> = {
     eyebrow: "WOMEN",
     title: "Women Lightweight Cargos",
     subtitle: "Air-weave cotton cut for humid climates and long travel days",
-    pageTitle: "Women — MARTIN CORTIS"
+    pageTitle: "Women — MORRIS MILLER"
   },
   accessories: {
     slug: "accessories",
@@ -65,7 +65,7 @@ export const CATEGORY_META: Record<CategorySlug, CategoryMeta> = {
     eyebrow: "ACCESSORIES",
     title: "Accessories & Utility Trousers",
     subtitle: "Everyday utility trousers and finishing pieces",
-    pageTitle: "Accessories — MARTIN CORTIS"
+    pageTitle: "Accessories — MORRIS MILLER"
   }
 };
 

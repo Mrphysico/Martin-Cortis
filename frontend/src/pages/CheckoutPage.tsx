@@ -70,7 +70,7 @@ export function CheckoutPage() {
   const pincodeRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    document.title = "Checkout — MARTIN CORTIS";
+    document.title = "Checkout — MORRIS MILLER";
     let active = true;
     getRazorpayConfig()
       .then((cfg) => {

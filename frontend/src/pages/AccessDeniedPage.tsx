@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 export function AccessDeniedPage() {
   useEffect(() => {
-    document.title = "Access Denied — MARTIN CORTIS";
+    document.title = "Access Denied — MORRIS MILLER";
   }, []);
 
   return (

@@ -43,7 +43,7 @@ export function SignupPage() {
   const termsRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    document.title = "Sign Up — MARTIN CORTIS";
+    document.title = "Sign Up — MORRIS MILLER";
   }, []);
 
   if (user) {

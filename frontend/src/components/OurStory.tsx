@@ -11,7 +11,7 @@ export function OurStory() {
               Formal Enough to Respect- Tough Enough to Ignore.
             </h2>
             <p className="text-sm text-inkMuted leading-relaxed">
-              Martin Cortis began with a simple frustration: technical outdoor pants looked out of place in a meeting, while tailored trousers couldn’t survive a weekend ride. By combining structured trouser waistbands with rugged ripstop and twill weaves, we craft one dependable pair of pants you can reach for every morning.
+              Morris Miller began with a simple frustration: technical outdoor pants looked out of place in a meeting, while tailored trousers couldn’t survive a weekend ride. By combining structured trouser waistbands with rugged ripstop and twill weaves, we craft one dependable pair of pants you can reach for every morning.
             </p>
             <div className="pt-2 flex flex-wrap gap-6 text-xs text-ink">
               <div>
@@ -35,7 +35,7 @@ export function OurStory() {
                 “Built for five-day work trips that finish on mountain switchbacks.”
               </p>
               <p className="text-xs uppercase tracking-wider text-inkMuted">
-                &mdash; Martin Cortis Design Note &bull; Mumbai Atelier
+                &mdash; Morris Miller Design Note &bull; Mumbai Atelier
               </p>
             </div>
           </div>

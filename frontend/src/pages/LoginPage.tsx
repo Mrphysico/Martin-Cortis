@@ -45,7 +45,7 @@ export function LoginPage() {
   const oauthError = new URLSearchParams(location.search).get("oauth_error");
 
   useEffect(() => {
-    document.title = "Log In — MARTIN CORTIS";
+    document.title = "Log In — MORRIS MILLER";
   }, []);
 
   useEffect(() => {
@@ -109,7 +109,7 @@ export function LoginPage() {
     <AuthShell>
       <div className="space-y-5">
         <div>
-          <h1 className="font-serif text-3xl text-ink">Martin Cortis</h1>
+          <h1 className="font-serif text-3xl text-ink">Morris Miller</h1>
           <p className="text-xs text-inkMuted mt-1 leading-relaxed">
             Sign in with your email or +91 mobile number to track dispatches or request a 7-day size exchange.
           </p>
@@ -234,7 +234,7 @@ export function LoginPage() {
         </div>
 
         <p className="text-xs text-center text-inkMuted pt-1">
-          New to Martin Cortis?{" "}
+          New to Morris Miller?{" "}
           <Link
             to="/signup"
             state={location.state}

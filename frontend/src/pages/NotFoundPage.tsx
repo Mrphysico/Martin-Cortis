@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 export function NotFoundPage() {
   useEffect(() => {
-    document.title = "Page Not Found — MARTIN CORTIS";
+    document.title = "Page Not Found — MORRIS MILLER";
   }, []);
 
   return (

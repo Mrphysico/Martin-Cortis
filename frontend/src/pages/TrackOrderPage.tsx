@@ -16,7 +16,7 @@ export function TrackOrderPage() {
   const contactRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    document.title = "Track Order — MARTIN CORTIS";
+    document.title = "Track Order — MORRIS MILLER";
   }, []);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {

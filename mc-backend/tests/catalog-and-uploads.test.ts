@@ -44,7 +44,7 @@ describe("Health, Products, Settings, Coupons & Admin Image Uploads", () => {
 
     const settings = await request(app).get("/api/settings");
     expect(settings.status).toBe(200);
-    expect(settings.body.storeName).toBe("MARTIN CORTIS");
+    expect(settings.body.storeName).toBe("MORRIS MILLER");
     expect(settings.body.freeShippingThreshold).toBe(1999);
 
     const products = await request(app).get("/api/products");

@@ -7,7 +7,7 @@ import { ReviewsSection } from "../components/ReviewsSection";
 
 export function HomePage() {
   useEffect(() => {
-    document.title = "MARTIN CORTIS — Tailored with precision";
+    document.title = "MORRIS MILLER — Tailored with precision";
   }, []);
 
   return (

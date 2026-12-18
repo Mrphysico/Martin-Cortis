@@ -44,7 +44,7 @@ export function CustomerOrderDetailPage() {
   }, [orderId]);
 
   useEffect(() => {
-    document.title = orderId ? `Order ${orderId} — MARTIN CORTIS` : "Order — MARTIN CORTIS";
+    document.title = orderId ? `Order ${orderId} — MORRIS MILLER` : "Order — MORRIS MILLER";
   }, [orderId]);
 
   useEffect(() => {

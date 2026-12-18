@@ -77,7 +77,7 @@ services:
           type: web
           name: martin-cortis-api
           property: host
-      - key: VITE_MARTIN_CORTIS_LOGO_URL
+      - key: VITE_MORRIS_MILLER_LOGO_URL
         sync: false
       - key: VITE_AUTH_EDITORIAL_URL
         sync: false

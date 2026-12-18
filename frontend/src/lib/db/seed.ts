@@ -1,7 +1,7 @@
 import type { Settings } from "../../types";
 
 export const DEFAULT_SETTINGS: Settings = {
-  storeName: "MARTIN CORTIS",
+  storeName: "MORRIS MILLER",
   freeShippingThreshold: 1999,
   shippingFee: 99,
   lowStockThreshold: 5,

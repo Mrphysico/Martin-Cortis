@@ -24,7 +24,7 @@ export function MyOrdersPage() {
   }, [user]);
 
   useEffect(() => {
-    document.title = "My Orders — MARTIN CORTIS";
+    document.title = "My Orders — MORRIS MILLER";
   }, []);
 
   useEffect(() => {

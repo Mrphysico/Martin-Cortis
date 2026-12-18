@@ -160,11 +160,11 @@ export function Header() {
             to="/"
             onClick={handleLogoClick}
             className="inline-flex items-center group shrink-0"
-            aria-label="Martin Cortis Home"
+            aria-label="Morris Miller Home"
           >
             <img
               src={MEDIA_URLS.logo}
-              alt="Martin Cortis"
+              alt="Morris Miller"
               className="h-11 w-[210px] min-[380px]:h-12 min-[380px]:w-[230px] sm:h-14 sm:w-[290px] object-contain"
             />
           </Link>

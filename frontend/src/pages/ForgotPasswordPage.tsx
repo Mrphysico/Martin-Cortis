@@ -21,7 +21,7 @@ export function ForgotPasswordPage() {
   const identifierRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    document.title = "Forgot Password — MARTIN CORTIS";
+    document.title = "Forgot Password — MORRIS MILLER";
   }, []);
 
   const identifierError =

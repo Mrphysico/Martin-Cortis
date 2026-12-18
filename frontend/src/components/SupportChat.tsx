@@ -186,7 +186,7 @@ export function SupportChat() {
         >
           <header className="flex items-center justify-between border-b border-ruleLine bg-ink px-4 py-3 text-newsprint">
             <div>
-              <p className="text-sm font-semibold">Martin Cortis Support</p>
+              <p className="text-sm font-semibold">Morris Miller Support</p>
               <p className="text-[10px] text-newsprint/70">
                 {conversation?.status === "resolved"
                   ? "Resolved • send a message to reopen"

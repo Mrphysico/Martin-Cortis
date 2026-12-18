@@ -14,7 +14,7 @@ export function OrderSuccessPage() {
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
 
   useEffect(() => {
-    document.title = "Order Confirmed — MARTIN CORTIS";
+    document.title = "Order Confirmed — MORRIS MILLER";
   }, []);
 
   useEffect(() => {

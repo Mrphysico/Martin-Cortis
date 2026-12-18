@@ -29,7 +29,7 @@ export function ResetPasswordPage() {
   const pwRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    document.title = "Reset Password — MARTIN CORTIS";
+    document.title = "Reset Password — MORRIS MILLER";
   }, []);
 
   const idError = submitted ? validateIdentifier(identifier) : null;

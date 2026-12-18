@@ -115,7 +115,7 @@ export async function openRazorpayCheckout(options: {
       key: options.keyId,
       amount: options.amount,
       currency: options.currency,
-      name: options.storeName || "MARTIN CORTIS",
+      name: options.storeName || "MORRIS MILLER",
       description: `Order ${options.orderId}`,
       order_id: options.razorpayOrderId,
       prefill,

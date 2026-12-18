@@ -249,7 +249,7 @@ model Coupon {
 
 model StoreSettings {
   id                    String   @id @default("default")
-  storeName             String   @default("MARTIN CORTIS")
+  storeName             String   @default("MORRIS MILLER")
   freeShippingThreshold Int      @default(1999)
   shippingFee           Int      @default(99)
   lowStockThreshold     Int      @default(5)

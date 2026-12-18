@@ -1,6 +1,6 @@
-# MARTIN CORTIS — Men, Women & Accessories
+# MORRIS MILLER — Men, Women & Accessories
 
-Full-stack editorial storefront and administration portal for **Martin Cortis**.
+Full-stack editorial storefront and administration portal for **Morris Miller**.
 
 - **Frontend:** Vite, React 18, TypeScript, Tailwind CSS v3.4 (`frontend/`)
 - **Backend API:** Node.js, Express 5, TypeScript, Prisma ORM, PostgreSQL (`mc-backend/`)
@@ -56,7 +56,7 @@ R2_PUBLIC_BASE_URL="https://media.example.com"
 
 6. Restart the backend. Product images and event posters uploaded from the admin console are stored in R2 automatically.
 7. Upload the existing static files from `frontend/public/assets/` to R2:
-   - `martin-cortis-logo.jpeg`
+   - `morris-miller-logo.png`
    - `auth-editorial.jpg`
    - `compare-our-shirt.jpg`
    - `compare-other-shirt.jpg`
@@ -64,7 +64,7 @@ R2_PUBLIC_BASE_URL="https://media.example.com"
 8. Copy each public R2 URL into `frontend/.env`:
 
 ```env
-VITE_MARTIN_CORTIS_LOGO_URL="https://media.example.com/martin-cortis-logo.jpeg"
+VITE_MORRIS_MILLER_LOGO_URL="https://media.example.com/morris-miller-logo.png"
 VITE_AUTH_EDITORIAL_URL="https://media.example.com/auth-editorial.jpg"
 VITE_COMPARE_OUR_SHIRT_URL="https://media.example.com/compare-our-shirt.jpg"
 VITE_COMPARE_OTHER_SHIRT_URL="https://media.example.com/compare-other-shirt.jpg"

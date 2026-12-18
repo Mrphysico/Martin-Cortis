@@ -5,7 +5,7 @@ export const PRODUCT_SIZES = [...WAIST_SIZES, ...ALPHA_SIZES] as const;
 export type ProductSize = (typeof PRODUCT_SIZES)[number];
 
 export const DEFAULT_STORE_SETTINGS = {
-  storeName: "MARTIN CORTIS",
+  storeName: "MORRIS MILLER",
   freeShippingThreshold: 1999,
   shippingFee: 99,
   lowStockThreshold: 5,

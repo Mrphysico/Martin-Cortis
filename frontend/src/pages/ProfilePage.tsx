@@ -46,7 +46,7 @@ export function ProfilePage() {
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    document.title = "My Profile — MARTIN CORTIS";
+    document.title = "My Profile — MORRIS MILLER";
   }, []);
 
   useEffect(() => {

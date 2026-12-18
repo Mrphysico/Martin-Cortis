@@ -1110,7 +1110,7 @@ export async function adminUpdateSettings(
       : await tx.storeSettings.create({
           data: {
             id: "default",
-            storeName: (patch.storeName ?? "MARTIN CORTIS").trim(),
+            storeName: (patch.storeName ?? "MORRIS MILLER").trim(),
             freeShippingThreshold: Math.max(0, Math.round(patch.freeShippingThreshold ?? 1999)),
             shippingFee: Math.max(0, Math.round(patch.shippingFee ?? 99)),
             lowStockThreshold: Math.max(1, Math.round(patch.lowStockThreshold ?? 5)),
@@ -1158,7 +1158,7 @@ export async function adminExportSnapshot() {
     settings: settingsRow
       ? serializeSettings(settingsRow)
       : {
-          storeName: "MARTIN CORTIS",
+          storeName: "MORRIS MILLER",
           freeShippingThreshold: 1999,
           shippingFee: 99,
           lowStockThreshold: 5,
