@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent
 } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useStore } from "../context/StoreContext";
 import {
   createSupportConversation,
   getSupportConversation,
@@ -43,6 +44,7 @@ function readStoredRef(storageKey: string): StoredSupportRef | null {
 
 export function SupportChat() {
   const { user } = useAuth();
+  const { isBagOpen, isProductModalOpen } = useStore();
   const [open, setOpen] = useState(false);
   const [conversation, setConversation] = useState<SupportConversation | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -282,6 +284,8 @@ export function SupportChat() {
       }
     }
   };
+
+  if (isBagOpen || isProductModalOpen) return null;
 
   return (
     <div
