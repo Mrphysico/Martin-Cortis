@@ -169,10 +169,11 @@ export function LoginPage() {
     <AuthShell>
       <div className="space-y-5">
         <div>
-          <span className="text-[11px] uppercase tracking-[0.2em] text-rust font-semibold">
-            MEMBER LEDGER
-          </span>
-          <h1 className="font-serif text-3xl text-ink mt-1">Welcome back</h1>
+          <img
+            src="/assets/martin-cortis-logo.jpeg"
+            alt="Martin Cortis"
+            className="h-12 w-[230px] object-contain"
+          />
           <p className="text-xs text-inkMuted mt-1 leading-relaxed">
             Sign in with your email or +91 mobile number to track dispatches or request a 7-day size exchange.
           </p>
