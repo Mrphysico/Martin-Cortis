@@ -61,6 +61,27 @@ export function Footer() {
     <footer className="border-t border-ruleLine bg-newsprintWarm">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-10">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-ruleLine text-xs">
+          <div>
+            <h4 className="uppercase tracking-wider font-semibold text-ink mb-2">Collections</h4>
+            <ul className="space-y-1.5 text-inkMuted">
+              <li>
+                <Link to="/men" className="hover:text-ink cursor-pointer">
+                  Mens (280 GSM)
+                </Link>
+              </li>
+              <li>
+                <Link to="/women" className="hover:text-ink cursor-pointer">
+                  Women (210 GSM)
+                </Link>
+              </li>
+              <li>
+                <Link to="/accessories" className="hover:text-ink cursor-pointer">
+                  Accessories
+                </Link>
+              </li>
+            </ul>
+          </div>
+
           <div className="space-y-3">
             <span className="font-crest text-lg tracking-[0.18em] uppercase font-semibold text-ink block">
               {settings.storeName}
@@ -83,27 +104,6 @@ export function Footer() {
                 </a>
               ))}
             </div>
-          </div>
-
-          <div>
-            <h4 className="uppercase tracking-wider font-semibold text-ink mb-2">Collections</h4>
-            <ul className="space-y-1.5 text-inkMuted">
-              <li>
-                <Link to="/men" className="hover:text-ink cursor-pointer">
-                  Mens (280 GSM)
-                </Link>
-              </li>
-              <li>
-                <Link to="/women" className="hover:text-ink cursor-pointer">
-                  Women (210 GSM)
-                </Link>
-              </li>
-              <li>
-                <Link to="/accessories" className="hover:text-ink cursor-pointer">
-                  Accessories
-                </Link>
-              </li>
-            </ul>
           </div>
 
           <div>
