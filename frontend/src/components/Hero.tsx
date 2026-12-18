@@ -12,7 +12,7 @@ export function Hero() {
       >
         <video
           className="hero-banner-img"
-          src={MEDIA_URLS.heroVideo}
+          src="/assets/hero-loop.mp4"
           autoPlay
           muted
           loop
@@ -28,11 +28,6 @@ export function Hero() {
         {/* Left-Aligned Content Block */}
         <div className="relative z-[2] max-w-[1400px] w-full mx-auto px-6 md:px-10 lg:px-16">
           <div className="w-full md:max-w-[440px]">
-            <p className="hero-text-halo text-[11px] uppercase tracking-[0.18em] text-white/85 font-medium mb-3.5">
-              <span className="inline-block w-8 h-px bg-rust align-middle mr-3" />
-              CARGO PANTS
-            </p>
-
             <h1 className="hero-text-halo font-crest text-[clamp(40px,11vw,48px)] sm:text-[clamp(44px,4.5vw,64px)] leading-[1.05] font-medium text-white tracking-[-0.015em] mb-4">
               Tailored with<br />precision.
             </h1>
