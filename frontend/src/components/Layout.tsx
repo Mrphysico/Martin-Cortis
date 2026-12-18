@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useSettings } from "../context/SettingsContext";
 import { useStore } from "../context/StoreContext";
+import { useAuth } from "../context/AuthContext";
 import { Header } from "./Header";
 import { Footer } from "./Footer";
 import { ProductModal } from "./ProductModal";
@@ -11,6 +12,7 @@ import { EventPopup } from "./EventPopup";
 
 export function Layout() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
   const { closeAllOverlays } = useStore();
   const { settings, dismissedAnnouncement, dismissAnnouncement } = useSettings();
 
@@ -44,7 +46,7 @@ export function Layout() {
       <Footer />
       <ProductModal />
       <BagDrawer />
-      <SupportChat />
+      {user && <SupportChat />}
       <EventPopup />
     </>
   );
