@@ -175,7 +175,8 @@ export function Header() {
           <ThemeToggle
             theme={theme}
             onToggle={() => setTheme((current) => current === "light" ? "dark" : "light")}
-            className="hidden lg:inline-flex"
+            className="hidden lg:inline-flex border border-ruleLine bg-newsprint whitespace-nowrap text-xs"
+            showLabel
           />
           <button
             id="open-order-btn"
