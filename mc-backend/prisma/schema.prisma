@@ -153,7 +153,8 @@ model Product {
 model SaleEvent {
   id              String   @id @default(cuid())
   title           String
-  posterUrl       String
+  posterUrl       String?
+  videoUrl        String?
   discountPercent Int
   productIds      String[] @default([])
   startAt         DateTime

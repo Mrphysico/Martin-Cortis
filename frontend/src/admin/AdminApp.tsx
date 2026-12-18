@@ -54,6 +54,7 @@ import {
   updateSettings,
   updateStockBulk,
   uploadAdminImage,
+  uploadAdminVideo,
   upsertCoupon
 } from "../lib/db";
 import { resolveApiAssetUrl } from "../lib/api";
@@ -610,6 +611,7 @@ function EventsAdmin() {
   const [events, setEvents] = useState<SaleEvent[]>([]);
   const [title, setTitle] = useState("");
   const [posterUrl, setPosterUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
   const [discountPercent, setDiscountPercent] = useState("10");
   const [startAt, setStartAt] = useState(toDateTimeLocal(new Date()));
   const [endAt, setEndAt] = useState(
@@ -638,7 +640,7 @@ function EventsAdmin() {
     if (
       !title.trim() ||
       selectedProducts.length === 0 ||
-      !posterUrl ||
+      (!posterUrl && !videoUrl) ||
       !Number.isFinite(start.getTime()) ||
       !Number.isFinite(end.getTime()) ||
       end <= start
@@ -648,9 +650,11 @@ function EventsAdmin() {
     }
     try {
       const uploadedPosterUrl = await uploadAdminImage(posterUrl);
+      const uploadedVideoUrl = videoUrl ? await uploadAdminVideo(videoUrl) : null;
       const created = await createSaleEvent({
         title: title.trim(),
-        posterUrl: uploadedPosterUrl,
+        posterUrl: uploadedPosterUrl || null,
+        videoUrl: uploadedVideoUrl,
         discountPercent: Number(discountPercent),
         productIds: selectedProducts,
         startAt: start.toISOString(),
@@ -659,6 +663,7 @@ function EventsAdmin() {
       setEvents((prev) => [created, ...prev]);
       setTitle("");
       setPosterUrl("");
+      setVideoUrl("");
       setSelectedProducts([]);
       showToast("Sale event created.");
     } catch (err) {
@@ -747,6 +752,39 @@ function EventsAdmin() {
             />
           )}
         </FormField>
+        <FormField
+          label="Event video (optional)"
+          htmlFor="event-video"
+          hint="MP4 or WEBM · up to 25 MB. Add a poster or video."
+        >
+          <input
+            id="event-video"
+            type="file"
+            accept="video/mp4,video/webm"
+            className={`${input} file:mr-2 file:border-0 file:bg-transparent`}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (!file) return;
+              if (!["video/mp4", "video/webm"].includes(file.type)) {
+                setError("Choose an MP4 or WEBM video.");
+                return;
+              }
+              if (file.size > 25 * 1024 * 1024) {
+                setError("Event video must be 25 MB or smaller.");
+                return;
+              }
+              const reader = new FileReader();
+              reader.onload = () => {
+                setVideoUrl(typeof reader.result === "string" ? reader.result : "");
+                setError("");
+              };
+              reader.onerror = () => setError("Could not read the event video.");
+              reader.readAsDataURL(file);
+            }}
+          />
+          {videoUrl && <video src={videoUrl} controls className="mt-3 max-h-52 w-full rounded border border-ruleLine" />}
+        </FormField>
         <FormField label="Starts at" htmlFor="event-start">
           <input
             id="event-start"
@@ -803,11 +841,11 @@ function EventsAdmin() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-serif text-xl">{event.title}</p>
-                <img
-                  src={resolveApiAssetUrl(event.posterUrl)}
-                  alt={`${event.title} poster`}
-                  className="mt-3 max-h-40 w-full rounded border border-ruleLine object-cover"
-                />
+                {event.videoUrl ? (
+                  <video src={resolveApiAssetUrl(event.videoUrl)} controls className="mt-3 max-h-40 w-full rounded border border-ruleLine" />
+                ) : event.posterUrl ? (
+                  <img src={resolveApiAssetUrl(event.posterUrl)} alt={`${event.title} poster`} className="mt-3 max-h-40 w-full rounded border border-ruleLine object-cover" />
+                ) : null}
                 <p className="mt-1 text-xs text-inkMuted">
                   {event.discountPercent}% off · {eventStatus(event)}
                 </p>

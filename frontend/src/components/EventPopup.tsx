@@ -14,7 +14,7 @@ export function EventPopup() {
     listActiveSaleEvents()
       .then((events) => {
         if (!active) return;
-        const nextEvent = events.find((item) => item.posterUrl);
+        const nextEvent = events.find((item) => item.posterUrl || item.videoUrl);
         if (!nextEvent) return;
         const sessionKey = `${EVENT_POPUP_SESSION_KEY}:${nextEvent.id}`;
         if (window.sessionStorage.getItem(sessionKey) !== "1") {
@@ -61,11 +61,23 @@ export function EventPopup() {
           aria-label={`Shop ${event.title} sale`}
           className="block cursor-pointer"
         >
-          <img
-            src={resolveApiAssetUrl(event.posterUrl)}
-            alt={`${event.title} sale poster`}
-            className="max-h-[92vh] w-full object-contain"
-          />
+          {event.videoUrl ? (
+            <video
+              src={resolveApiAssetUrl(event.videoUrl)}
+              controls
+              autoPlay
+              muted
+              playsInline
+              aria-label={`${event.title} sale video`}
+              className="max-h-[92vh] w-full object-contain"
+            />
+          ) : event.posterUrl ? (
+            <img
+              src={resolveApiAssetUrl(event.posterUrl)}
+              alt={`${event.title} sale poster`}
+              className="max-h-[92vh] w-full object-contain"
+            />
+          ) : null}
         </Link>
       </div>
     </div>
