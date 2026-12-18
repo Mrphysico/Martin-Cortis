@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   supportEmail: "support@martincortis.com",
   supportPhone: "+91 6202477456",
   announcement: undefined,
-  whatsappUrl: "https://wa.me/919819319689"
+  whatsappUrl: "https://wa.me/916202477456"
 };
 
 export async function ensureSeeded(): Promise<void> {

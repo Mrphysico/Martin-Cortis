@@ -12,7 +12,7 @@ export const DEFAULT_STORE_SETTINGS = {
   supportEmail: "support@martincortis.com",
   supportPhone: "+91 6202477456",
   announcement: undefined as string | undefined,
-  whatsappUrl: "https://wa.me/919819319689",
+  whatsappUrl: "https://wa.me/916202477456",
   instagramUrl: undefined as string | undefined,
   facebookUrl: undefined as string | undefined,
   twitterUrl: undefined as string | undefined

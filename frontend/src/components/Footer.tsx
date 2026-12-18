@@ -5,7 +5,7 @@ import { formatINR } from "../lib/format";
 function buildWhatsAppHref(customUrl: string | undefined): string {
   const trimmed = customUrl?.trim();
   if (trimmed) return trimmed;
-  return "https://wa.me/919819319689";
+  return "https://wa.me/916202477456";
 }
 
 export function Footer() {
