@@ -613,12 +613,15 @@ function EventsAdmin() {
   const [posterUrl, setPosterUrl] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [discountPercent, setDiscountPercent] = useState("10");
-  const [startAt, setStartAt] = useState(toDateTimeLocal(new Date()));
+  const [startAt, setStartAt] = useState(
+    toDateTimeLocal(new Date(Date.now() - 60_000))
+  );
   const [endAt, setEndAt] = useState(
     toDateTimeLocal(new Date(Date.now() + 24 * 60 * 60 * 1000))
   );
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<SaleEvent | null>(null);
 
   useEffect(() => {
@@ -634,6 +637,7 @@ function EventsAdmin() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     setError("");
     const start = new Date(startAt);
     const end = new Date(endAt);
@@ -649,6 +653,7 @@ function EventsAdmin() {
       return;
     }
     try {
+      setIsSaving(true);
       const uploadedPosterUrl = await uploadAdminImage(posterUrl);
       const uploadedVideoUrl = videoUrl ? await uploadAdminVideo(videoUrl) : null;
       const created = await createSaleEvent({
@@ -665,9 +670,15 @@ function EventsAdmin() {
       setPosterUrl("");
       setVideoUrl("");
       setSelectedProducts([]);
-      showToast("Sale event created.");
+      showToast(
+        start.getTime() <= Date.now()
+          ? "Sale event created and started."
+          : "Sale event scheduled."
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create event.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -682,7 +693,7 @@ function EventsAdmin() {
     <>
       <PageTitle
         title="Sale Events"
-        subtitle="Create temporary discounts for selected products."
+        subtitle="Events activate at their start time. New events start now by default."
       />
       <form
         onSubmit={(e) => void save(e)}
@@ -788,14 +799,23 @@ function EventsAdmin() {
           {videoUrl && <video src={videoUrl} controls className="mt-3 max-h-52 w-full rounded border border-ruleLine" />}
         </FormField>
         <FormField label="Starts at" htmlFor="event-start">
-          <input
-            id="event-start"
-            required
-            type="datetime-local"
-            className={input}
-            value={startAt}
-            onChange={(e) => setStartAt(e.target.value)}
-          />
+          <div className="flex gap-2">
+            <input
+              id="event-start"
+              required
+              type="datetime-local"
+              className={input}
+              value={startAt}
+              onChange={(e) => setStartAt(e.target.value)}
+            />
+            <button
+              type="button"
+              className={`${secondary} shrink-0`}
+              onClick={() => setStartAt(toDateTimeLocal(new Date(Date.now() - 60_000)))}
+            >
+              Start now
+            </button>
+          </div>
         </FormField>
         <FormField label="Ends at" htmlFor="event-end">
           <input
@@ -833,7 +853,9 @@ function EventsAdmin() {
         </fieldset>
         {error && <p className="text-xs text-rose-700 sm:col-span-2">{error}</p>}
         <div className="sm:col-span-2">
-          <button type="submit" className={primary}>Create event</button>
+          <button type="submit" disabled={isSaving} className={`${primary} disabled:cursor-wait disabled:opacity-60`}>
+            {isSaving ? "Creating event…" : "Create event"}
+          </button>
         </div>
       </form>
 
