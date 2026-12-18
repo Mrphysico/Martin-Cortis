@@ -29,8 +29,7 @@ export function Hero() {
         <div className="relative z-[2] max-w-[1400px] w-full mx-auto px-6 md:px-10 lg:px-16">
           <div className="w-full md:max-w-[440px]">
             <h1 className="hero-text-halo font-crest text-[clamp(40px,11vw,48px)] sm:text-[clamp(44px,4.5vw,64px)] leading-[1.05] font-medium text-white tracking-[-0.015em] mb-4">
-              Formal Enough to Respect-
-              <br />Tough Enough to Ignore.
+              Tailored with<br />precision.
             </h1>
 
             <div>

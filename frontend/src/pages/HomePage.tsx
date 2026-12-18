@@ -7,7 +7,7 @@ import { ReviewsSection } from "../components/ReviewsSection";
 
 export function HomePage() {
   useEffect(() => {
-    document.title = "MARTIN CORTIS — Formal Enough to Respect, Tough Enough to Ignore";
+    document.title = "MARTIN CORTIS — Tailored with precision";
   }, []);
 
   return (
