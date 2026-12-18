@@ -713,7 +713,7 @@ function EventsAdmin() {
         <FormField
           label="Event poster"
           htmlFor="event-poster"
-          hint="JPG, PNG, or WEBP · maximum 5 MB."
+          hint="JPG, PNG, or WEBP · maximum 5 MB. Choosing an image clears the video."
         >
           <input
             id="event-poster"
@@ -734,6 +734,7 @@ function EventsAdmin() {
               }
               try {
                 setPosterUrl(await compressProductImage(file));
+                setVideoUrl("");
                 setError("");
               } catch (err) {
                 setError(
@@ -755,7 +756,7 @@ function EventsAdmin() {
         <FormField
           label="Event video (optional)"
           htmlFor="event-video"
-          hint="MP4 or WEBM · up to 25 MB. Add a poster or video."
+          hint="MP4 or WEBM · up to 25 MB. Choosing a video clears the image."
         >
           <input
             id="event-video"
@@ -777,6 +778,7 @@ function EventsAdmin() {
               const reader = new FileReader();
               reader.onload = () => {
                 setVideoUrl(typeof reader.result === "string" ? reader.result : "");
+                setPosterUrl("");
                 setError("");
               };
               reader.onerror = () => setError("Could not read the event video.");

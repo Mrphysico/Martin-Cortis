@@ -52,7 +52,8 @@ export function createApp() {
 
   // Raw body parser MUST run before express.json() for Razorpay HMAC signature verification
   app.use("/api/webhooks/razorpay", express.raw({ type: "application/json", limit: "2mb" }));
-  app.use(express.json({ limit: "8mb" }));
+  // Video uploads are sent as base64 JSON (about 33 MB for a 25 MB video).
+  app.use(express.json({ limit: "40mb" }));
   app.use(cookieParser());
 
   app.use("/uploads", express.static(UPLOADS_DIR));

@@ -55,30 +55,30 @@ export function EventPopup() {
         >
           &times;
         </button>
+        {event.videoUrl ? (
+          <video
+            src={resolveApiAssetUrl(event.videoUrl)}
+            controls
+            autoPlay
+            muted
+            playsInline
+            aria-label={`${event.title} sale video`}
+            className="max-h-[92vh] w-full object-contain"
+          />
+        ) : event.posterUrl ? (
         <Link
           to="/#catalog"
           onClick={dismiss}
           aria-label={`Shop ${event.title} sale`}
           className="block cursor-pointer"
         >
-          {event.videoUrl ? (
-            <video
-              src={resolveApiAssetUrl(event.videoUrl)}
-              controls
-              autoPlay
-              muted
-              playsInline
-              aria-label={`${event.title} sale video`}
-              className="max-h-[92vh] w-full object-contain"
-            />
-          ) : event.posterUrl ? (
             <img
               src={resolveApiAssetUrl(event.posterUrl)}
               alt={`${event.title} sale poster`}
               className="max-h-[92vh] w-full object-contain"
             />
-          ) : null}
         </Link>
+        ) : null}
       </div>
     </div>
   );
