@@ -115,9 +115,10 @@ export function SupportChat() {
         setPosition(next);
       }
     };
+    clampSavedPosition();
     window.addEventListener("resize", clampSavedPosition);
     return () => window.removeEventListener("resize", clampSavedPosition);
-  }, [position]);
+  }, [open, position]);
 
   useEffect(() => {
     if (user) {
