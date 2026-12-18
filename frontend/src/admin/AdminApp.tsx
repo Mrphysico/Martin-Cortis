@@ -34,11 +34,11 @@ import {
   getProductStatus,
   getTotalStock,
   listActivity,
+  listAdminProducts,
   listAllReviewsAdmin,
   listCoupons,
   listSaleEventsAdmin,
   listOrders,
-  listProducts,
   listSupportConversations,
   listUsers,
   setReviewPublishedAdmin,
@@ -84,7 +84,7 @@ function DataProvider({ children }: { children: ReactNode }) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [activity, setActivity] = useState<ActivityLog[]>([]);
   const refresh = useCallback(async () => {
-    const [p, o, u, c, r, a] = await Promise.all([listProducts(), listOrders(), listUsers(), listCoupons(), listAllReviewsAdmin(), listActivity()]);
+    const [p, o, u, c, r, a] = await Promise.all([listAdminProducts(), listOrders(), listUsers(), listCoupons(), listAllReviewsAdmin(), listActivity()]);
     setProducts(p);
     setOrders(o);
     setUsers(u);

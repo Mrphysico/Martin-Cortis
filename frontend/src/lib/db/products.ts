@@ -69,19 +69,14 @@ export function readProductsSync(): Product[] {
 }
 
 export async function listProducts(): Promise<Product[]> {
-  const session = readStorage<{ role?: string } | null>(STORAGE_KEYS.SESSION, null);
-  let items: Product[];
-  if (session?.role === "admin") {
-    try {
-      items = await apiFetch<Product[]>("/api/admin/products", { auth: true });
-    } catch {
-      items = await apiFetch<Product[]>("/api/products");
-    }
-  } else {
-    items = await apiFetch<Product[]>("/api/products");
-  }
+  const items = await apiFetch<Product[]>("/api/products");
   productsCache = items.map(normalizeProductAssets);
   return productsCache;
+}
+
+export async function listAdminProducts(): Promise<Product[]> {
+  const items = await apiFetch<Product[]>("/api/admin/products", { auth: true });
+  return items.map(normalizeProductAssets);
 }
 
 export async function listPublishedProducts(): Promise<Product[]> {
