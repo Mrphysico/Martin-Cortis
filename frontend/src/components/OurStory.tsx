@@ -8,7 +8,7 @@ export function OurStory() {
               OUR STORY &bull; EST. ARCHIVE
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-ink leading-tight">
-              Classic Italian Pattern-Making Meets Everyday Utility
+              Formal Enough to Respect- Tough Enough to Ignore
             </h2>
             <p className="text-sm text-inkMuted leading-relaxed">
               Martin Cortis began with a simple frustration: technical outdoor pants looked out of place in a meeting, while tailored trousers couldn’t survive a weekend ride. By combining structured trouser waistbands with rugged ripstop and twill weaves, we craft one dependable pair of pants you can reach for every morning.
