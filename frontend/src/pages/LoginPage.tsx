@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { AuthShell } from "../components/AuthShell";
+import { BrandLogo } from "../components/BrandLogo";
 import { beginOAuthLogin, validateIdentifier } from "../lib/auth";
 import type { AuthSession } from "../types";
 
@@ -109,7 +110,7 @@ export function LoginPage() {
     <AuthShell>
       <div className="space-y-5">
         <div>
-          <h1 className="font-serif text-3xl text-ink">Morris Miller</h1>
+          <h1 className="text-ink"><BrandLogo variant="auth" /></h1>
           <p className="text-xs text-inkMuted mt-1 leading-relaxed">
             Sign in with your email or +91 mobile number to track dispatches or request a 7-day size exchange.
           </p>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useStore } from "../context/StoreContext";
+import { BrandLogo } from "./BrandLogo";
 
 export function Header() {
   const { user, logout } = useAuth();
@@ -162,26 +163,7 @@ export function Header() {
             className="inline-flex items-center group shrink-0"
             aria-label="Morris Miller Home"
           >
-            <span className="brand-logo inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-ink">
-              <span className="font-crest text-[16px] min-[380px]:text-[17px] sm:text-[26px] font-medium leading-none tracking-[0.12em] min-[380px]:tracking-[0.16em] sm:tracking-[0.18em]">
-                MORRIS
-              </span>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 48 28"
-                className="h-[18px] w-7 min-[380px]:h-5 min-[380px]:w-8 sm:h-7 sm:w-11 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M1 26 16 8l6 7L29 2l18 24M10 26l10-12 5 6 5-7 11 13M26 8l3 4" />
-              </svg>
-              <span className="font-crest text-[16px] min-[380px]:text-[17px] sm:text-[26px] font-medium leading-none tracking-[0.12em] min-[380px]:tracking-[0.16em] sm:tracking-[0.18em]">
-                MILLER
-              </span>
-            </span>
+            <BrandLogo />
           </Link>
         </div>
 
