@@ -1,14 +1,18 @@
 interface BrandLogoProps {
-  variant?: "header" | "auth";
+  variant?: "header" | "auth" | "footer";
 }
 
 export function BrandLogo({ variant = "header" }: BrandLogoProps) {
   const wordClass = variant === "header"
     ? "text-[16px] min-[380px]:text-[17px] sm:text-[26px] tracking-[0.12em] min-[380px]:tracking-[0.16em] sm:tracking-[0.18em]"
-    : "text-[19px] sm:text-[23px] tracking-[0.16em]";
+    : variant === "footer"
+      ? "text-[18px] sm:text-[20px] tracking-[0.16em]"
+      : "text-[19px] sm:text-[23px] tracking-[0.16em]";
   const mountainClass = variant === "header"
     ? "h-[18px] w-7 min-[380px]:h-5 min-[380px]:w-8 sm:h-7 sm:w-11"
-    : "h-5 w-8 sm:h-6 sm:w-10";
+    : variant === "footer"
+      ? "h-5 w-8 sm:h-6 sm:w-9"
+      : "h-5 w-8 sm:h-6 sm:w-10";
 
   return (
     <span className="brand-logo inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-ink">

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { BrandLogo } from "./BrandLogo";
 import { useSettings } from "../context/SettingsContext";
 import { formatINR } from "../lib/format";
 
@@ -83,9 +84,7 @@ export function Footer() {
           </div>
 
           <div className="space-y-3">
-            <span className="font-crest text-lg tracking-[0.18em] uppercase font-semibold text-ink block">
-              {settings.storeName}
-            </span>
+            <BrandLogo variant="footer" />
             <p className="text-inkMuted leading-relaxed">
               Engineered cargos &amp; everyday utility trousers built for rides, treks, flights, and long workdays.
             </p>
