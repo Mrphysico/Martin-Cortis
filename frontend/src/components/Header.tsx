@@ -96,8 +96,9 @@ export function Header() {
   const accountLinkState = !user && !isAuthPage ? { from: location } : undefined;
 
   return (
+    <>
     <header className="sticky top-0 z-40 bg-white border-b border-[#EAEAEA]">
-      <div className="max-w-[1400px] mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-10 h-[72px] grid grid-cols-[auto_1fr_auto] min-[380px]:grid-cols-[1fr_auto_1fr] items-center">
+      <div className="max-w-[1400px] mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-10 h-[72px] grid grid-cols-[auto_1fr_auto] min-[380px]:grid-cols-[1fr_auto_1fr] max-md:grid-cols-1 max-md:justify-items-center items-center">
         {/* Left Navigation Links (Desktop) */}
         <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 text-[13px] text-[#1D1D1D] min-w-0">
           <NavLink
@@ -140,7 +141,7 @@ export function Header() {
         </nav>
 
         {/* Mobile Menu Button (Left on Mobile/Tablet) */}
-        <div className="flex lg:hidden items-center min-w-0">
+        <div className="hidden md:flex lg:hidden items-center min-w-0">
           <button
             id="mobile-menu-btn"
             type="button"
@@ -171,7 +172,7 @@ export function Header() {
         </div>
 
         {/* Right Utility Icons: Track Order, Search, Admin (admins), Account, Bag */}
-        <div className="flex items-center justify-end gap-0 sm:gap-3 min-w-0">
+        <div className="hidden md:flex items-center justify-end gap-0 sm:gap-3 min-w-0">
           <ThemeToggle
             theme={theme}
             onToggle={() => setTheme((current) => current === "light" ? "dark" : "light")}
@@ -347,7 +348,7 @@ export function Header() {
       {/* Mobile Dropdown Navigation */}
       <div
         id="mobile-menu"
-        className={`${isMobileMenuOpen ? "" : "hidden "}lg:hidden border-t border-ruleLine bg-newsprint px-4 py-3 space-y-1`}
+        className={`${isMobileMenuOpen ? "" : "hidden "}max-md:hidden lg:hidden border-t border-ruleLine bg-newsprint px-4 py-3 space-y-1`}
       >
         <ThemeToggle
           theme={theme}
@@ -412,7 +413,93 @@ export function Header() {
           </Link>
         )}
       </div>
+      <MobileBottomNavigation
+        theme={theme}
+        onToggleTheme={() => setTheme((current) => current === "light" ? "dark" : "light")}
+        onToggleSearch={() => {
+          toggleSearchBar();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        user={user}
+        openBagDrawer={openBagDrawer}
+      />
     </header>
+    </>
+  );
+}
+
+function MobileBottomNavigation({
+  theme,
+  onToggleTheme,
+  onToggleSearch,
+  user,
+  openBagDrawer
+}: {
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
+  onToggleSearch: () => void;
+  user: ReturnType<typeof useAuth>["user"];
+  openBagDrawer: () => void;
+}) {
+  const { totalUnits } = useStore();
+
+  return (
+    <nav aria-label="Mobile navigation" className="mobile-bottom-navigation md:hidden">
+      <Link to="/" aria-label="Home" className="mobile-bottom-navigation__item">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <path strokeLinecap="round" strokeLinejoin="round" d="m3 10 9-7 9 7v10a1 1 0 01-1 1h-5v-7H9v7H4a1 1 0 01-1-1V10z" />
+        </svg>
+        <span>Home</span>
+      </Link>
+      <Link to="/men" aria-label="Shop" className="mobile-bottom-navigation__item">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 8h16l-1 13H5L4 8zm4 0V6a4 4 0 018 0v2" />
+        </svg>
+        <span>Shop</span>
+      </Link>
+      <button type="button" aria-label="Search" onClick={onToggleSearch} className="mobile-bottom-navigation__item">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <circle cx="10.8" cy="10.8" r="6.8" />
+          <path strokeLinecap="round" d="m16 16 5 5" />
+        </svg>
+        <span>Search</span>
+      </button>
+      <button
+        type="button"
+        aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+        onClick={onToggleTheme}
+        className="mobile-bottom-navigation__item"
+      >
+        {theme === "light" ? (
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M20.5 15.5A8.5 8.5 0 018.5 3.5 8.5 8.5 0 1020.5 15.5z" />
+          </svg>
+        ) : (
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <circle cx="12" cy="12" r="4" />
+            <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+          </svg>
+        )}
+        <span>{theme === "light" ? "Dark" : "Light"}</span>
+      </button>
+      <Link to={user ? "/account/orders" : "/login"} aria-label="Account" className="mobile-bottom-navigation__item">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <circle cx="12" cy="8" r="3.5" />
+          <path strokeLinecap="round" d="M5 20c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" />
+        </svg>
+        <span>Account</span>
+      </Link>
+      <button type="button" aria-label={`Shopping bag, ${totalUnits} items`} onClick={openBagDrawer} className="mobile-bottom-navigation__item">
+        <span className="mobile-bottom-navigation__bag-icon">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M6 8h12l1 12H5L6 8z" />
+            <path strokeLinecap="round" d="M9 8V6a3 3 0 016 0v2" />
+          </svg>
+          {totalUnits > 0 && <span>{totalUnits > 9 ? "9+" : totalUnits}</span>}
+        </span>
+        <span>Bag</span>
+      </button>
+    </nav>
   );
 }
 
