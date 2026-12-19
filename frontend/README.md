@@ -56,7 +56,7 @@ R2_PUBLIC_BASE_URL="https://media.example.com"
 
 6. Restart the backend. Product images and event posters uploaded from the admin console are stored in R2 automatically.
 7. Upload the existing static files from `frontend/public/assets/` to R2:
-   - `morris-miller-logo.png`
+   - `morris-miller-logo.svg`
    - `auth-editorial.jpg`
    - `compare-our-shirt.jpg`
    - `compare-other-shirt.jpg`
@@ -64,7 +64,7 @@ R2_PUBLIC_BASE_URL="https://media.example.com"
 8. Copy each public R2 URL into `frontend/.env`:
 
 ```env
-VITE_MORRIS_MILLER_LOGO_URL="https://media.example.com/morris-miller-logo.png"
+VITE_MORRIS_MILLER_LOGO_URL="https://media.example.com/morris-miller-logo.svg"
 VITE_AUTH_EDITORIAL_URL="https://media.example.com/auth-editorial.jpg"
 VITE_COMPARE_OUR_SHIRT_URL="https://media.example.com/compare-our-shirt.jpg"
 VITE_COMPARE_OTHER_SHIRT_URL="https://media.example.com/compare-other-shirt.jpg"

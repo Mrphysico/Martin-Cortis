@@ -1,7 +1,7 @@
 export const MEDIA_URLS = {
   logo:
     import.meta.env.VITE_MORRIS_MILLER_LOGO_URL ||
-    "/assets/morris-miller-logo.png",
+    "/assets/morris-miller-logo.svg",
   authEditorial:
     import.meta.env.VITE_AUTH_EDITORIAL_URL ||
     "/assets/auth-editorial.jpg",
