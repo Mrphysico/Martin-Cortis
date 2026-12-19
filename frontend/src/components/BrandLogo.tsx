@@ -4,12 +4,12 @@ interface BrandLogoProps {
 
 export function BrandLogo({ variant = "header" }: BrandLogoProps) {
   const wordClass = variant === "header"
-    ? "text-[16px] min-[380px]:text-[17px] sm:text-[26px] tracking-[0.12em] min-[380px]:tracking-[0.16em] sm:tracking-[0.18em]"
+    ? "text-[19px] min-[380px]:text-[20px] sm:text-[26px] tracking-[0.12em] min-[380px]:tracking-[0.16em] sm:tracking-[0.18em]"
     : variant === "footer"
       ? "text-[18px] sm:text-[20px] tracking-[0.16em]"
       : "text-[19px] sm:text-[23px] tracking-[0.16em]";
   const mountainClass = variant === "header"
-    ? "h-[18px] w-7 min-[380px]:h-5 min-[380px]:w-8 sm:h-7 sm:w-11"
+    ? "h-5 w-8 min-[380px]:h-[22px] min-[380px]:w-9 sm:h-7 sm:w-11"
     : variant === "footer"
       ? "h-5 w-8 sm:h-6 sm:w-9"
       : "h-5 w-8 sm:h-6 sm:w-10";
