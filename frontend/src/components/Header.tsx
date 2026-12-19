@@ -165,7 +165,7 @@ export function Header() {
             <img
               src={MEDIA_URLS.logo}
               alt="Morris Miller"
-              className="h-11 w-[210px] min-[380px]:h-12 min-[380px]:w-[230px] sm:h-14 sm:w-[290px] object-contain"
+              className="brand-logo h-8 w-[150px] min-[380px]:h-9 min-[380px]:w-[160px] sm:h-14 sm:w-[290px] object-contain"
             />
           </Link>
         </div>

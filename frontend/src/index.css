@@ -353,6 +353,10 @@
       background-color: rgb(var(--color-newsprint)) !important;
     }
 
+    :root[data-theme="dark"] .brand-logo {
+      filter: brightness(0) invert(1);
+    }
+
     :root[data-theme="dark"] [class~="text-[#1D1D1D]"] {
       color: rgb(var(--color-ink)) !important;
     }
