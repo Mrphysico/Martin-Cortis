@@ -98,7 +98,7 @@ export function Header() {
   return (
     <>
     <header className="sticky top-0 z-40 bg-white border-b border-[#EAEAEA]">
-      <div className="max-w-[1400px] mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-10 h-[72px] grid grid-cols-[auto_1fr_auto] min-[380px]:grid-cols-[1fr_auto_1fr] max-md:grid-cols-1 max-md:justify-items-center items-center">
+      <div className="relative max-w-[1400px] mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-10 h-[72px] grid grid-cols-[auto_1fr_auto] min-[380px]:grid-cols-[1fr_auto_1fr] max-md:grid-cols-1 max-md:justify-items-center items-center">
         {/* Left Navigation Links (Desktop) */}
         <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 text-[13px] text-[#1D1D1D] min-w-0">
           <NavLink
@@ -156,7 +156,7 @@ export function Header() {
         </div>
 
         {/* Center Brand Logo */}
-        <div className="flex justify-center">
+        <div className="flex justify-center max-md:absolute max-md:left-1/2 max-md:-translate-x-1/2">
           <Link
             to="/"
             onClick={handleLogoClick}
